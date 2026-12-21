@@ -16,6 +16,28 @@ export interface BoatState {
   mapMode: boolean;
 }
 
+export interface WaveSample {
+  height: number;
+  pitch: number; // radians
+  roll: number; // radians
+}
+
+export function computeWaveSample(x: number, z: number, time: number): WaveSample {
+  const t = Number.isFinite(time) ? time : 0;
+  const phaseA = x * 0.14 + z * 0.09 + t * 1.35;
+  const phaseB = x * -0.07 + z * 0.19 + t * 0.95;
+
+  const height = Math.sin(phaseA) * 0.18 + Math.cos(phaseB) * 0.11;
+  const dHeightDx = Math.cos(phaseA) * 0.14 * 0.18 - Math.sin(phaseB) * -0.07 * 0.11;
+  const dHeightDz = Math.cos(phaseA) * 0.09 * 0.18 - Math.sin(phaseB) * 0.19 * 0.11;
+
+  return {
+    height,
+    pitch: Math.atan(dHeightDz) * 1.4,
+    roll: -Math.atan(dHeightDx) * 1.4,
+  };
+}
+
 export const MAX_DT_SECONDS = 0.1;
 export const DECK_BOUNDS = {
   minX: -1.35,
