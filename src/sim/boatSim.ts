@@ -64,8 +64,8 @@ export function stepBoatSim(state: BoatState, input: BoatInput, rawDt: number): 
   const reverseSign = speed < -0.1 ? -1 : 1;
   const heading = state.heading + clamp(input.steer, -1, 1) * steerRate * reverseSign * dt;
 
-  const x = state.x + Math.sin(heading) * speed * dt;
-  const z = state.z + Math.cos(heading) * speed * dt;
+  const x = state.x - Math.sin(heading) * speed * dt;
+  const z = state.z - Math.cos(heading) * speed * dt;
 
   const deckSpeed = 1.8;
   const deckX = clamp(

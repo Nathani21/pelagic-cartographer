@@ -90,19 +90,30 @@ function unlockAudio(): void {
 }
 
 const keys = new Set<string>();
-let toggleMapQueued = false;
+let mapToggleCount = 0;
 
 window.addEventListener('pointerdown', unlockAudio, { once: false });
 window.addEventListener('keydown', (event) => {
   unlockAudio();
   const code = event.code;
   if (code === 'KeyM' && !event.repeat) {
-    toggleMapQueued = true;
+    mapToggleCount += 1;
   }
   keys.add(code);
 });
 window.addEventListener('keyup', (event) => {
   keys.delete(event.code);
+});
+
+function clearHeldInputs(): void {
+  keys.clear();
+}
+
+window.addEventListener('blur', clearHeldInputs);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearHeldInputs();
+  }
 });
 
 window.addEventListener('resize', () => {
@@ -133,13 +144,14 @@ function animate(now: number): void {
 
   boatState = stepBoatSim(
     boatState,
-    { throttle, steer, deckMoveX, deckMoveZ: 0, toggleMap: toggleMapQueued },
+    { throttle, steer, deckMoveX, deckMoveZ: 0, toggleMap: mapToggleCount % 2 === 1 },
     dt,
   );
-  toggleMapQueued = false;
+  mapToggleCount = 0;
 
   boat.position.set(boatState.x, 0, boatState.z);
   boat.rotation.y = boatState.heading;
+  water.position.set(boatState.x, 0, boatState.z);
   mapSheet.visible = boatState.mapMode;
 
   if (engineOsc && engineGain) {

@@ -43,4 +43,15 @@ describe('boatSim', () => {
     expect(inMap.mapMode).toBe(true);
     expect(inMap.speed).toBeLessThan(moving.speed);
   });
+  
+  it('moves forward along negative Z under positive throttle', () => {
+    const start = createInitialBoatState();
+    const next = stepBoatSim(
+      start,
+      { throttle: 1, steer: 0, deckMoveX: 0, deckMoveZ: 0, toggleMap: false },
+      0.1,
+    );
+    expect(next.speed).toBeGreaterThan(0);
+    expect(next.z).toBeLessThan(start.z);
+  });
 });
