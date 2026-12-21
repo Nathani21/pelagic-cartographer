@@ -167,6 +167,10 @@ window.addEventListener('resize', () => {
 
 let boatState: BoatState = createInitialBoatState();
 let lastTime = performance.now();
+const waveQuat = new THREE.Quaternion();
+const yawQuat = new THREE.Quaternion();
+const tiltEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const upVec = new THREE.Vector3(0, 1, 0);
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 
@@ -205,10 +209,14 @@ function animate(now: number): void {
     waterPosAttr.setY(i, sample.height);
   }
   waterPosAttr.needsUpdate = true;
+  waterGeo.computeVertexNormals();
 
   const boatWave = computeWaveSample(boatState.x, boatState.z, elapsed);
   boat.position.set(boatState.x, boatWave.height, boatState.z);
-  boat.rotation.set(boatWave.pitch, boatState.heading, boatWave.roll);
+  tiltEuler.set(boatWave.pitch, 0, boatWave.roll, 'YXZ');
+  waveQuat.setFromEuler(tiltEuler);
+  yawQuat.setFromAxisAngle(upVec, boatState.heading);
+  boat.quaternion.copy(waveQuat).multiply(yawQuat);
   water.position.set(boatState.x, 0, boatState.z);
 
   mapSheet.visible = boatState.mapMode;

@@ -33,8 +33,8 @@ export function computeWaveSample(x: number, z: number, time: number): WaveSampl
 
   return {
     height,
-    pitch: Math.atan(dHeightDz) * 1.4,
-    roll: -Math.atan(dHeightDx) * 1.4,
+    pitch: -Math.atan(dHeightDz) * 1.4,
+    roll: Math.atan(dHeightDx) * 1.4,
   };
 }
 
