@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   clampDt,
+  computeWaveSample,
   createInitialBoatState,
   stepBoatSim,
   type BoatState,
@@ -33,15 +34,43 @@ const sun = new THREE.DirectionalLight(0xfff1dc, 1.4);
 sun.position.set(24, 36, 18);
 scene.add(sun);
 
-const waterGeo = new THREE.PlaneGeometry(500, 500, 1, 1);
+const waterGeo = new THREE.PlaneGeometry(500, 500, 96, 96);
 waterGeo.rotateX(-Math.PI / 2);
+
 const waterMat = new THREE.MeshStandardMaterial({
   color: 0x1b4252,
   roughness: 0.25,
   metalness: 0.55,
 });
+
 const water = new THREE.Mesh(waterGeo, waterMat);
 scene.add(water);
+
+// <-- PASTE HERE (after waterMat & water exist) -->
+const waterPosAttr = waterGeo.attributes.position as THREE.BufferAttribute;
+const waterBasePos = new Float32Array(waterPosAttr.array.length);
+waterBasePos.set(waterPosAttr.array);
+
+const shimmerCanvas = document.createElement('canvas');
+shimmerCanvas.width = 128;
+shimmerCanvas.height = 128;
+const sCtx = shimmerCanvas.getContext('2d');
+if (sCtx) {
+  sCtx.fillStyle = '#245264';
+  sCtx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 240; i += 1) {
+    const x = (i * 37) % 128;
+    const y = (i * 73) % 128;
+    sCtx.fillStyle = i % 3 === 0 ? 'rgba(215, 236, 242, 0.14)' : 'rgba(12, 32, 42, 0.16)';
+    sCtx.fillRect(x, y, 14, 2);
+  }
+}
+const shimmerTex = new THREE.CanvasTexture(shimmerCanvas);
+shimmerTex.wrapS = THREE.RepeatWrapping;
+shimmerTex.wrapT = THREE.RepeatWrapping;
+shimmerTex.repeat.set(28, 28);
+waterMat.map = shimmerTex;
+waterMat.needsUpdate = true;
 
 const boat = new THREE.Group();
 const hull = new THREE.Mesh(
@@ -61,6 +90,20 @@ mapSheet.visible = false;
 boat.add(mapSheet);
 
 scene.add(boat);
+
+const cliffs = new THREE.Group();
+const cliffMat = new THREE.MeshStandardMaterial({ color: 0x3f545e, roughness: 0.95 });
+const cliffAngles = [0.4, 1.3, 2.2, 3.1, 4.0, 4.9, 5.7];
+cliffAngles.forEach((angle, idx) => {
+  const radius = 145 + (idx % 3) * 26;
+  const height = 22 + (idx % 4) * 11;
+  const width = 28 + (idx % 2) * 18;
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(width, height, 6), cliffMat);
+  rock.position.set(Math.cos(angle) * radius, height * 0.35 - 2, Math.sin(angle) * radius);
+  rock.rotation.y = angle * 1.7;
+  cliffs.add(rock);
+});
+scene.add(cliffs);
 
 // Minimal Web Audio engine hum (unlocked on first gesture)
 let audioCtx: AudioContext | null = null;
@@ -124,6 +167,10 @@ window.addEventListener('resize', () => {
 
 let boatState: BoatState = createInitialBoatState();
 let lastTime = performance.now();
+const waveQuat = new THREE.Quaternion();
+const yawQuat = new THREE.Quaternion();
+const tiltEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const upVec = new THREE.Vector3(0, 1, 0);
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 
@@ -149,9 +196,29 @@ function animate(now: number): void {
   );
   mapToggleCount = 0;
 
-  boat.position.set(boatState.x, 0, boatState.z);
-  boat.rotation.y = boatState.heading;
   water.position.set(boatState.x, 0, boatState.z);
+
+  const elapsed = now * 0.001;
+  shimmerTex.offset.x = (elapsed * 0.025) % 1;
+  shimmerTex.offset.y = (elapsed * 0.018) % 1;
+
+  for (let i = 0; i < waterPosAttr.count; i += 1) {
+    const bx = waterBasePos[i * 3];
+    const bz = waterBasePos[i * 3 + 2];
+    const sample = computeWaveSample(boatState.x + bx, boatState.z + bz, elapsed);
+    waterPosAttr.setY(i, sample.height);
+  }
+  waterPosAttr.needsUpdate = true;
+  waterGeo.computeVertexNormals();
+
+  const boatWave = computeWaveSample(boatState.x, boatState.z, elapsed);
+  boat.position.set(boatState.x, boatWave.height, boatState.z);
+  tiltEuler.set(boatWave.pitch, 0, boatWave.roll, 'YXZ');
+  waveQuat.setFromEuler(tiltEuler);
+  yawQuat.setFromAxisAngle(upVec, boatState.heading);
+  boat.quaternion.copy(waveQuat).multiply(yawQuat);
+  water.position.set(boatState.x, 0, boatState.z);
+
   mapSheet.visible = boatState.mapMode;
 
   if (engineOsc && engineGain) {

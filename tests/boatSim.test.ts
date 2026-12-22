@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeWaveSample,
   createInitialBoatState,
   DECK_BOUNDS,
   MAX_DT_SECONDS,
@@ -53,5 +54,14 @@ describe('boatSim', () => {
     );
     expect(next.speed).toBeGreaterThan(0);
     expect(next.z).toBeLessThan(start.z);
+  });
+
+  it('returns finite periodic wave samples for boat bobbing', () => {
+    const a = computeWaveSample(0, 0, 1.2);
+    const b = computeWaveSample(24, -12, 1.2);
+    expect(Number.isFinite(a.height)).toBe(true);
+    expect(Number.isFinite(a.pitch)).toBe(true);
+    expect(Number.isFinite(a.roll)).toBe(true);
+    expect(a.height).not.toBe(b.height);
   });
 });
