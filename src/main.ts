@@ -11,6 +11,11 @@ import {
   updateChartProgress,
   type Landmark,
 } from './sim/mapChart';
+import {
+  createInitialSirenZones,
+  stepSirenSim,
+  type SirenZone,
+} from './sim/sirenSim';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const hud = document.querySelector<HTMLDivElement>('#hud');
@@ -51,7 +56,6 @@ const waterMat = new THREE.MeshStandardMaterial({
 const water = new THREE.Mesh(waterGeo, waterMat);
 scene.add(water);
 
-// <-- PASTE HERE (after waterMat & water exist) -->
 const waterPosAttr = waterGeo.attributes.position as THREE.BufferAttribute;
 const waterBasePos = new Float32Array(waterPosAttr.array.length);
 waterBasePos.set(waterPosAttr.array);
@@ -101,6 +105,11 @@ const mapTex = new THREE.CanvasTexture(mapCanvas);
 mapSheet.material = new THREE.MeshBasicMaterial({ map: mapTex, side: THREE.DoubleSide });
 
 let landmarks: Landmark[] = createInitialLandmarks();
+
+const sirenZones: SirenZone[] = createInitialSirenZones();
+let sirenResistance = 1;
+let resistingSiren = false;
+
 const trail: Array<{ x: number; z: number }> = [];
 let lastTrailSample = -1;
 let lastMapRedraw = -1;
@@ -176,8 +185,53 @@ function redrawMap(state: BoatState, nowSec: number): void {
   mapTex.needsUpdate = true;
 }
 
-boat.add(mapSheet);
+const landmarkVisuals = landmarks.map((lm) => {
+  const group = new THREE.Group();
+  group.position.set(lm.x, 0, lm.z);
 
+  const bodyGeo =
+    lm.kind === 'statue'
+      ? new THREE.CylinderGeometry(1.6, 2.4, 11, 7)
+      : new THREE.BoxGeometry(4.5, 8, 4.5);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: lm.kind === 'statue' ? 0x6f7679 : 0x8a7d68,
+    roughness: 0.9,
+  });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.position.y = 4;
+  group.add(body);
+
+  const ringGeo = new THREE.RingGeometry(lm.radius * 0.85, lm.radius * 0.9, 48);
+  ringGeo.rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xd9a05b,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.25,
+  });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.position.y = 0.25;
+  group.add(ring);
+
+  scene.add(group);
+  return { id: lm.id, bodyMat, ringMat };
+});
+
+for (const zone of sirenZones) {
+  const hazardGeo = new THREE.RingGeometry(zone.radius * 0.92, zone.radius, 48);
+  hazardGeo.rotateX(-Math.PI / 2);
+  const hazardMat = new THREE.MeshBasicMaterial({
+    color: 0x9e2a2b,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.22,
+  });
+  const hazardMesh = new THREE.Mesh(hazardGeo, hazardMat);
+  hazardMesh.position.set(zone.x, 0.2, zone.z);
+  scene.add(hazardMesh);
+}
+
+boat.add(mapSheet);
 scene.add(boat);
 
 const cliffs = new THREE.Group();
@@ -228,17 +282,25 @@ window.addEventListener('pointerdown', unlockAudio, { once: false });
 window.addEventListener('keydown', (event) => {
   unlockAudio();
   const code = event.code;
+  if (code === 'Space') {
+    event.preventDefault();
+    resistingSiren = true;
+  }
   if (code === 'KeyM' && !event.repeat) {
     mapToggleCount += 1;
   }
   keys.add(code);
 });
 window.addEventListener('keyup', (event) => {
+  if (event.code === 'Space') {
+    resistingSiren = false;
+  }
   keys.delete(event.code);
 });
 
 function clearHeldInputs(): void {
   keys.clear();
+  resistingSiren = false;
 }
 
 window.addEventListener('blur', clearHeldInputs);
@@ -263,9 +325,13 @@ const upVec = new THREE.Vector3(0, 1, 0);
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 
-function renderHud(state: BoatState): void {
+function renderHud(state: BoatState, activeZoneId: string | null, resistance: number): void {
   const modeLabel = state.mapMode ? 'Map (1st-person)' : 'Deck (3rd-person)';
-  hud!.textContent = `${modeLabel} | WASD/Arrows: move & steer | Q/E: deck | M: map`;
+  const chartedCount = landmarks.filter((l) => l.charted).length;
+  const sirenStatus = activeZoneId
+    ? ` | Siren: ${Math.round(resistance * 100)}% (Space)`
+    : '';
+  hud!.textContent = `${modeLabel} | ${chartedCount}/${landmarks.length} charted${sirenStatus} | WASD/Arrows: move & steer | Q/E: deck | M: map`;
 }
 
 function animate(now: number): void {
@@ -287,12 +353,34 @@ function animate(now: number): void {
   const chartUpdate = updateChartProgress(landmarks, boatState.x, boatState.z, dt);
   landmarks = chartUpdate.landmarks;
 
+  const siren = stepSirenSim(sirenResistance, {
+    boatX: boatState.x,
+    boatZ: boatState.z,
+    resisting: resistingSiren,
+    rawDt: dt,
+    zones: sirenZones,
+  });
+  sirenResistance = siren.resistance;
+
+  boatState.x += siren.pullX * dt;
+  boatState.z += siren.pullZ * dt;
+
+  for (const visual of landmarkVisuals) {
+    const lm = landmarks.find((item) => item.id === visual.id);
+    if (!lm) continue;
+    visual.ringMat.opacity = lm.charted ? 0.55 : 0.18 + lm.progress * 0.35;
+    visual.ringMat.color.setHex(lm.charted ? 0x1f6f5c : 0xd9a05b);
+    if (lm.charted) {
+      visual.bodyMat.emissive.setHex(0x133830);
+    }
+  }
+
   if (elapsed - lastTrailSample >= 0.5) {
-      lastTrailSample = elapsed;
-      trail.push({ x: boatState.x, z: boatState.z });
-      if (trail.length > 180) {
-        trail.shift();
-      }
+    lastTrailSample = elapsed;
+    trail.push({ x: boatState.x, z: boatState.z });
+    if (trail.length > 180) {
+      trail.shift();
+    }
   }
   redrawMap(boatState, elapsed);
 
@@ -318,30 +406,29 @@ function animate(now: number): void {
   waveQuat.setFromEuler(tiltEuler);
   yawQuat.setFromAxisAngle(upVec, boatState.heading);
   boat.quaternion.copy(waveQuat).multiply(yawQuat);
-  water.position.set(boatState.x, 0, boatState.z);
 
   mapSheet.visible = boatState.mapMode;
 
-  if (engineOsc && engineGain) {
-    engineOsc.frequency.setTargetAtTime(52 + Math.abs(boatState.speed) * 4, audioCtx!.currentTime, 0.08);
+  if (engineOsc && engineGain && audioCtx) {
+    engineOsc.frequency.setTargetAtTime(52 + Math.abs(boatState.speed) * 4, audioCtx.currentTime, 0.08);
   }
 
   if (boatState.mapMode) {
     camPos.set(boatState.deckX * 0.2, 1.85, 0.25).applyAxisAngle(
-      new THREE.Vector3(0, 1, 0),
+      upVec,
       boatState.heading,
     ).add(boat.position);
     camLook.set(0, 1.2, -1.2).applyAxisAngle(
-      new THREE.Vector3(0, 1, 0),
+      upVec,
       boatState.heading,
     ).add(boat.position);
   } else {
     camPos.set(boatState.deckX * 0.5, 3.6, 7.5).applyAxisAngle(
-      new THREE.Vector3(0, 1, 0),
+      upVec,
       boatState.heading,
     ).add(boat.position);
     camLook.set(0, 1.1, -4).applyAxisAngle(
-      new THREE.Vector3(0, 1, 0),
+      upVec,
       boatState.heading,
     ).add(boat.position);
   }
@@ -349,7 +436,7 @@ function animate(now: number): void {
   camera.position.lerp(camPos, 1 - Math.exp(-8 * dt));
   camera.lookAt(camLook);
 
-  renderHud(boatState);
+  renderHud(boatState, siren.activeZoneId, siren.resistance);
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
 }
