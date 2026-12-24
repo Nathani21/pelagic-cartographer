@@ -58,17 +58,19 @@ export function stepSirenSim(
     const dz = zone.z - input.boatZ;
     const dist = Math.hypot(dx, dz);
 
-    if (dist < zone.radius && dist > 0.0001) {
+    if (dist < zone.radius) {
       const proximity = 1 - dist / zone.radius;
       if (proximity > strongestIntensity) {
         strongestIntensity = proximity;
         activeZoneId = zone.id;
       }
 
-      const resistScale = input.resisting ? 0.35 : 1.0;
-      const mag = zone.pullStrength * proximity * resistScale;
-      pullX += (dx / dist) * mag;
-      pullZ += (dz / dist) * mag;
+      if (dist > 0.0001) {
+        const resistScale = input.resisting ? 0.35 : 1.0;
+        const mag = zone.pullStrength * proximity * resistScale;
+        pullX += (dx / dist) * mag;
+        pullZ += (dz / dist) * mag;
+      }
     }
   }
 

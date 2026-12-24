@@ -39,4 +39,20 @@ describe('sirenSim', () => {
     expect(Math.abs(bracedPull.pullX)).toBeLessThan(Math.abs(freePull.pullX));
     expect(bracedPull.resistance).toBeLessThanOrEqual(1);
   });
+
+  it('keeps the zone active at exact center without NaN pull', () => {
+    const [zone] = createInitialSirenZones();
+    const out = stepSirenSim(1, {
+      boatX: zone.x,
+      boatZ: zone.z,
+      resisting: false,
+      rawDt: 0.1,
+      zones: [zone],
+    });
+
+    expect(out.activeZoneId).toBe(zone.id);
+    expect(out.intensity).toBe(1);
+    expect(out.pullX).toBe(0);
+    expect(out.pullZ).toBe(0);
+  });
 });
