@@ -16,6 +16,12 @@ import {
   stepSirenSim,
   type SirenZone,
 } from './sim/sirenSim';
+import {
+  applyPersistedChartState,
+  CHART_STORAGE_KEY,
+  parseChartState,
+  serializeChartState,
+} from './sim/chartStorage';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const hud = document.querySelector<HTMLDivElement>('#hud');
@@ -106,12 +112,23 @@ mapSheet.material = new THREE.MeshBasicMaterial({ map: mapTex, side: THREE.Doubl
 
 let landmarks: Landmark[] = createInitialLandmarks();
 
+let savedChartRaw: string | null = null;
+try {
+  savedChartRaw = window.localStorage.getItem(CHART_STORAGE_KEY);
+} catch {
+  savedChartRaw = null;
+}
+landmarks = applyPersistedChartState(landmarks, parseChartState(savedChartRaw));
+
 const sirenZones: SirenZone[] = createInitialSirenZones();
 let sirenResistance = 1;
 let resistingSiren = false;
 
 const trail: Array<{ x: number; z: number }> = [];
 let lastTrailSample = -1;
+let bannerUntilSec = 0;
+let bannerText = '';
+
 let lastMapRedraw = -1;
 
 function redrawMap(state: BoatState, nowSec: number): void {
@@ -252,6 +269,8 @@ scene.add(cliffs);
 let audioCtx: AudioContext | null = null;
 let engineOsc: OscillatorNode | null = null;
 let engineGain: GainNode | null = null;
+let sirenOsc: OscillatorNode | null = null;
+let sirenGain: GainNode | null = null;
 
 function unlockAudio(): void {
   if (audioCtx) {
@@ -273,6 +292,14 @@ function unlockAudio(): void {
   engineOsc.connect(engineGain);
   engineGain.connect(audioCtx.destination);
   engineOsc.start();
+  sirenOsc = audioCtx.createOscillator();
+  sirenGain = audioCtx.createGain();
+  sirenOsc.type = 'sine';
+  sirenOsc.frequency.value = 440;
+  sirenGain.gain.value = 0;
+  sirenOsc.connect(sirenGain);
+  sirenGain.connect(audioCtx.destination);
+  sirenOsc.start();
 }
 
 const keys = new Set<string>();
@@ -325,13 +352,19 @@ const upVec = new THREE.Vector3(0, 1, 0);
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 
-function renderHud(state: BoatState, activeZoneId: string | null, resistance: number): void {
+function renderHud(
+  state: BoatState,
+  activeZoneId: string | null,
+  resistance: number,
+  nowSec: number,
+): void {
   const modeLabel = state.mapMode ? 'Map (1st-person)' : 'Deck (3rd-person)';
   const chartedCount = landmarks.filter((l) => l.charted).length;
   const sirenStatus = activeZoneId
     ? ` | Siren: ${Math.round(resistance * 100)}% (Space)`
     : '';
-  hud!.textContent = `${modeLabel} | ${chartedCount}/${landmarks.length} charted${sirenStatus} | WASD/Arrows: move & steer | Q/E: deck | M: map`;
+  const banner = bannerText && nowSec < bannerUntilSec ? ` | ${bannerText}` : '';
+  hud!.textContent = `${modeLabel} | ${chartedCount}/${landmarks.length} charted${sirenStatus}${banner} | WASD/Arrows: move & steer | Q/E: deck | M: map`;
 }
 
 function animate(now: number): void {
@@ -352,6 +385,28 @@ function animate(now: number): void {
   const elapsed = now * 0.001;
   const chartUpdate = updateChartProgress(landmarks, boatState.x, boatState.z, dt);
   landmarks = chartUpdate.landmarks;
+
+  if (chartUpdate.newlyChartedIds.length > 0) {
+    const names = landmarks
+      .filter((l) => chartUpdate.newlyChartedIds.includes(l.id))
+      .map((l) => l.name)
+      .join(', ');
+    bannerText = `Charted: ${names}`;
+    bannerUntilSec = elapsed + 4;
+
+  try {
+      const latestRaw = window.localStorage.getItem(CHART_STORAGE_KEY);
+      const latestPersisted = parseChartState(latestRaw);
+      const mergedLandmarks = applyPersistedChartState(landmarks, latestPersisted);
+      landmarks = mergedLandmarks;
+      window.localStorage.setItem(
+        CHART_STORAGE_KEY,
+        serializeChartState(mergedLandmarks),
+      );
+    } catch {
+      // Ignore storage quota/private-mode errors
+    }
+  }
 
   const siren = stepSirenSim(sirenResistance, {
     boatX: boatState.x,
@@ -413,6 +468,17 @@ function animate(now: number): void {
     engineOsc.frequency.setTargetAtTime(52 + Math.abs(boatState.speed) * 4, audioCtx.currentTime, 0.08);
   }
 
+  if (sirenOsc && sirenGain && audioCtx) {
+    const targetFreq = siren.activeZoneId
+      ? 380 + siren.intensity * 260 - (resistingSiren ? 70 : 0)
+      : 320;
+    const targetGain = siren.activeZoneId
+      ? siren.intensity * (resistingSiren ? 0.012 : 0.03)
+      : 0;
+    sirenOsc.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.12);
+    sirenGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.12);
+  }
+
   if (boatState.mapMode) {
     camPos.set(boatState.deckX * 0.2, 1.85, 0.25).applyAxisAngle(
       upVec,
@@ -436,7 +502,7 @@ function animate(now: number): void {
   camera.position.lerp(camPos, 1 - Math.exp(-8 * dt));
   camera.lookAt(camLook);
 
-  renderHud(boatState, siren.activeZoneId, siren.resistance);
+  renderHud(boatState, siren.activeZoneId, siren.resistance, elapsed);
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
 }
