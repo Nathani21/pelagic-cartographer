@@ -35,28 +35,49 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x6d8796);
-scene.fog = new THREE.FogExp2(0x6d8796, 0.012);
+scene.background = new THREE.Color(0x8da7b5);
+scene.fog = new THREE.FogExp2(0x9fb2bc, 0.0085);
 
 const camera = new THREE.PerspectiveCamera(
   60,
   window.innerWidth / window.innerHeight,
   0.1,
-  400,
+  450,
 );
 
-scene.add(new THREE.HemisphereLight(0xc8dce6, 0x263842, 0.9));
-const sun = new THREE.DirectionalLight(0xfff1dc, 1.4);
+scene.add(new THREE.HemisphereLight(0xd8e8f0, 0x2b414d, 1.05));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.5);
 sun.position.set(24, 36, 18);
 scene.add(sun);
+
+// Sky dome with vertical horizon-to-zenith gradient (no external assets, CSP-safe)
+const skyCanvas = document.createElement('canvas');
+skyCanvas.width = 32;
+skyCanvas.height = 256;
+const skyCtx = skyCanvas.getContext('2d');
+if (skyCtx) {
+  const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, '#36566b');
+  grad.addColorStop(0.52, '#8da7b5');
+  grad.addColorStop(0.76, '#d9cfc0');
+  grad.addColorStop(1.0, '#6d8796');
+  skyCtx.fillStyle = grad;
+  skyCtx.fillRect(0, 0, 32, 256);
+}
+const skyTex = new THREE.CanvasTexture(skyCanvas);
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(320, 24, 16),
+  new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false }),
+);
+scene.add(skyDome);
 
 const waterGeo = new THREE.PlaneGeometry(500, 500, 96, 96);
 waterGeo.rotateX(-Math.PI / 2);
 
 const waterMat = new THREE.MeshStandardMaterial({
-  color: 0x1b4252,
-  roughness: 0.25,
-  metalness: 0.55,
+  color: 0x1e4c5e,
+  roughness: 0.22,
+  metalness: 0.45,
 });
 
 const water = new THREE.Mesh(waterGeo, waterMat);
@@ -88,12 +109,60 @@ waterMat.map = shimmerTex;
 waterMat.needsUpdate = true;
 
 const boat = new THREE.Group();
-const hull = new THREE.Mesh(
-  new THREE.BoxGeometry(2.8, 0.9, 4.2),
-  new THREE.MeshStandardMaterial({ color: 0xdce4e8, roughness: 0.6 }),
+
+// Procedural skiff hull (replaces the plain white box)
+const skiffGroup = new THREE.Group();
+const hullMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.58 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b2d22, roughness: 0.72 });
+const darkMetalMat = new THREE.MeshStandardMaterial({
+  color: 0x242c32,
+  roughness: 0.4,
+  metalness: 0.65,
+});
+
+const hullLower = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.55, 4.1), hullMat);
+hullLower.position.set(0, 0.22, 0);
+skiffGroup.add(hullLower);
+
+const bowDeck = new THREE.Mesh(new THREE.ConeGeometry(1.45, 1.9, 4), hullMat);
+bowDeck.rotation.x = -Math.PI / 2;
+bowDeck.rotation.y = Math.PI / 4;
+bowDeck.scale.set(0.95, 1, 0.45);
+bowDeck.position.set(0, 0.45, -2.55);
+skiffGroup.add(bowDeck);
+
+const gunwaleSideGeo = new THREE.BoxGeometry(0.22, 0.36, 4.1);
+const portGunwale = new THREE.Mesh(gunwaleSideGeo, trimMat);
+portGunwale.position.set(-1.22, 0.62, 0);
+const starboardGunwale = new THREE.Mesh(gunwaleSideGeo, trimMat);
+starboardGunwale.position.set(1.22, 0.62, 0);
+const transom = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.55, 0.24), trimMat);
+transom.position.set(0, 0.58, 2.02);
+skiffGroup.add(portGunwale, starboardGunwale, transom);
+
+const benchGeo = new THREE.BoxGeometry(2.15, 0.14, 0.46);
+const midBench = new THREE.Mesh(benchGeo, trimMat);
+midBench.position.set(0, 0.56, -0.35);
+const aftBench = new THREE.Mesh(benchGeo, trimMat);
+aftBench.position.set(0, 0.56, 1.25);
+skiffGroup.add(midBench, aftBench);
+
+const outboardGroup = new THREE.Group();
+const outboardMount = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.45), darkMetalMat);
+outboardMount.position.set(0, 0.38, 2.28);
+const outboardCowling = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.52, 0.72), darkMetalMat);
+outboardCowling.position.set(0, 0.92, 2.38);
+outboardGroup.add(outboardMount, outboardCowling);
+skiffGroup.add(outboardGroup);
+
+const lanternBulb = new THREE.Mesh(
+  new THREE.SphereGeometry(0.11, 10, 10),
+  new THREE.MeshBasicMaterial({ color: 0xffdfa0 }),
 );
-hull.position.y = 0.35;
-boat.add(hull);
+lanternBulb.position.set(0, 1.05, -2.15);
+skiffGroup.add(lanternBulb);
+
+boat.add(skiffGroup);
 
 const mapSheet = new THREE.Mesh(
   new THREE.PlaneGeometry(0.9, 0.65),
@@ -111,7 +180,6 @@ const mapTex = new THREE.CanvasTexture(mapCanvas);
 mapSheet.material = new THREE.MeshBasicMaterial({ map: mapTex, side: THREE.DoubleSide });
 
 let landmarks: Landmark[] = createInitialLandmarks();
-
 let savedChartRaw: string | null = null;
 try {
   savedChartRaw = window.localStorage.getItem(CHART_STORAGE_KEY);
@@ -126,10 +194,9 @@ let resistingSiren = false;
 
 const trail: Array<{ x: number; z: number }> = [];
 let lastTrailSample = -1;
-let bannerUntilSec = 0;
-let bannerText = '';
-
 let lastMapRedraw = -1;
+let bannerText = '';
+let bannerUntilSec = 0;
 
 function redrawMap(state: BoatState, nowSec: number): void {
   if (!mapCtx || nowSec - lastMapRedraw < 0.15) {
@@ -265,7 +332,7 @@ cliffAngles.forEach((angle, idx) => {
 });
 scene.add(cliffs);
 
-// Minimal Web Audio engine hum (unlocked on first gesture)
+// Minimal Web Audio engine hum + siren cue (unlocked on first gesture)
 let audioCtx: AudioContext | null = null;
 let engineOsc: OscillatorNode | null = null;
 let engineGain: GainNode | null = null;
@@ -292,6 +359,7 @@ function unlockAudio(): void {
   engineOsc.connect(engineGain);
   engineGain.connect(audioCtx.destination);
   engineOsc.start();
+
   sirenOsc = audioCtx.createOscillator();
   sirenGain = audioCtx.createGain();
   sirenOsc.type = 'sine';
@@ -394,7 +462,7 @@ function animate(now: number): void {
     bannerText = `Charted: ${names}`;
     bannerUntilSec = elapsed + 4;
 
-  try {
+    try {
       const latestRaw = window.localStorage.getItem(CHART_STORAGE_KEY);
       const latestPersisted = parseChartState(latestRaw);
       const mergedLandmarks = applyPersistedChartState(landmarks, latestPersisted);
@@ -442,6 +510,7 @@ function animate(now: number): void {
   mapToggleCount = 0;
 
   water.position.set(boatState.x, 0, boatState.z);
+  skyDome.position.set(boatState.x, 0, boatState.z);
 
   shimmerTex.offset.x = (elapsed * 0.025) % 1;
   shimmerTex.offset.y = (elapsed * 0.018) % 1;
@@ -462,12 +531,13 @@ function animate(now: number): void {
   yawQuat.setFromAxisAngle(upVec, boatState.heading);
   boat.quaternion.copy(waveQuat).multiply(yawQuat);
 
+  outboardGroup.position.y = Math.sin(elapsed * 55) * 0.012 * Math.min(1, Math.abs(boatState.speed) * 0.25);
+
   mapSheet.visible = boatState.mapMode;
 
   if (engineOsc && engineGain && audioCtx) {
     engineOsc.frequency.setTargetAtTime(52 + Math.abs(boatState.speed) * 4, audioCtx.currentTime, 0.08);
   }
-
   if (sirenOsc && sirenGain && audioCtx) {
     const targetFreq = siren.activeZoneId
       ? 380 + siren.intensity * 260 - (resistingSiren ? 70 : 0)
