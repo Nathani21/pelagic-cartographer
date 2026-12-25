@@ -67,7 +67,12 @@ if (skyCtx) {
 const skyTex = new THREE.CanvasTexture(skyCanvas);
 const skyDome = new THREE.Mesh(
   new THREE.SphereGeometry(320, 24, 16),
-  new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false }),
+  new THREE.MeshBasicMaterial({
+    map: skyTex,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+  }),
 );
 scene.add(skyDome);
 
@@ -124,11 +129,14 @@ const hullLower = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.55, 4.1), hullMat)
 hullLower.position.set(0, 0.22, 0);
 skiffGroup.add(hullLower);
 
-const bowDeck = new THREE.Mesh(new THREE.ConeGeometry(1.45, 1.9, 4), hullMat);
-bowDeck.rotation.x = -Math.PI / 2;
-bowDeck.rotation.y = Math.PI / 4;
-bowDeck.scale.set(0.95, 1, 0.45);
-bowDeck.position.set(0, 0.45, -2.55);
+const bowGeo = new THREE.ConeGeometry(1.45, 1.9, 4);
+bowGeo.rotateY(Math.PI / 4);
+bowGeo.scale(0.92, 0.34, 1.0);
+bowGeo.rotateX(-Math.PI / 2);
+bowGeo.computeBoundingBox();
+const bowBox = bowGeo.boundingBox!;
+const bowDeck = new THREE.Mesh(bowGeo, hullMat);
+bowDeck.position.set(0, 0.78 - bowBox.max.y, -2.05 - bowBox.max.z);
 skiffGroup.add(bowDeck);
 
 const gunwaleSideGeo = new THREE.BoxGeometry(0.22, 0.36, 4.1);
