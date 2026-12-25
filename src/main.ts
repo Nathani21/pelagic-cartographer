@@ -394,8 +394,15 @@ function animate(now: number): void {
     bannerText = `Charted: ${names}`;
     bannerUntilSec = elapsed + 4;
 
-    try {
-      window.localStorage.setItem(CHART_STORAGE_KEY, serializeChartState(landmarks));
+  try {
+      const latestRaw = window.localStorage.getItem(CHART_STORAGE_KEY);
+      const latestPersisted = parseChartState(latestRaw);
+      const mergedLandmarks = applyPersistedChartState(landmarks, latestPersisted);
+      landmarks = mergedLandmarks;
+      window.localStorage.setItem(
+        CHART_STORAGE_KEY,
+        serializeChartState(mergedLandmarks),
+      );
     } catch {
       // Ignore storage quota/private-mode errors
     }
