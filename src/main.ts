@@ -131,7 +131,7 @@ skiffGroup.add(hullLower);
 
 const bowGeo = new THREE.ConeGeometry(1.45, 1.9, 4);
 bowGeo.rotateY(Math.PI / 4);
-bowGeo.scale(0.92, 0.34, 1.0);
+bowGeo.scale(0.92, 1.0, 0.34);
 bowGeo.rotateX(-Math.PI / 2);
 bowGeo.computeBoundingBox();
 const bowBox = bowGeo.boundingBox!;
