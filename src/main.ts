@@ -277,21 +277,129 @@ function redrawMap(state: BoatState, nowSec: number): void {
   mapTex.needsUpdate = true;
 }
 
-const landmarkVisuals = landmarks.map((lm) => {
+function buildStatueSilhouette(
+  lm: Landmark,
+  baseMat: THREE.MeshStandardMaterial,
+  accentMat: THREE.MeshStandardMaterial,
+): THREE.Group {
   const group = new THREE.Group();
-  group.position.set(lm.x, 0, lm.z);
+  const isColossus = lm.id === 'colossus-shoal';
+  const scale = isColossus ? 1.25 : 1.0;
 
-  const bodyGeo =
+  const plinth = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.2 * scale, 3.8 * scale, 1.8, 8),
+    baseMat,
+  );
+  plinth.position.y = 0.9;
+  group.add(plinth);
+
+  const torso = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.1 * scale, 2.75 * scale, 6.2 * scale, 7),
+    baseMat,
+  );
+  torso.position.y = 1.8 + 3.1 * scale;
+  group.add(torso);
+
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(3.3 * scale, 3.6 * scale, 2.9 * scale),
+    accentMat,
+  );
+  head.position.set(0, 1.8 + 6.2 * scale + 1.5 * scale, 0.25);
+  group.add(head);
+
+  const brow = new THREE.Mesh(
+    new THREE.BoxGeometry(3.65 * scale, 0.75 * scale, 1.2 * scale),
+    baseMat,
+  );
+  brow.position.set(0, 1.8 + 6.2 * scale + 2.2 * scale, 1.35);
+  group.add(brow);
+
+  if (isColossus) {
+    const shoulder = new THREE.Mesh(
+      new THREE.BoxGeometry(6.4, 1.4, 2.6),
+      baseMat,
+    );
+    shoulder.position.y = 8.4;
+    group.add(shoulder);
+  }
+
+  return group;
+}
+
+function buildRuinSilhouette(
+  lm: Landmark,
+  stoneMat: THREE.MeshStandardMaterial,
+  trimMat: THREE.MeshStandardMaterial,
+): THREE.Group {
+  const group = new THREE.Group();
+  const isPharos = lm.id === 'pharos-ruin';
+
+  // Stepped foundation
+  const step1 = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.1, 7.2), stoneMat);
+  step1.position.y = 0.55;
+  const step2 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.9, 5.6), trimMat);
+  step2.position.y = 1.55;
+  group.add(step1, step2);
+
+  if (isPharos) {
+    // Tapered lighthouse ruin with broken crown
+    const lowerShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.1, 2.9, 6.2, 6),
+      stoneMat,
+    );
+    lowerShaft.position.y = 5.1;
+    const upperShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.35, 1.85, 3.6, 6),
+      trimMat,
+    );
+    upperShaft.position.y = 9.8;
+    const brokenSpire = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 2.3, 1.1),
+      stoneMat,
+    );
+    brokenSpire.position.set(-0.6, 12.2, 0.2);
+    brokenSpire.rotation.z = 0.14;
+    group.add(lowerShaft, upperShaft, brokenSpire);
+  } else {
+    // Sunken agora colonnade and fractured arch
+    const pillarOffsets: Array<[number, number, number]> = [
+      [-2.1, 3.4, -1.7],
+      [2.1, 2.8, -1.7],
+      [-2.1, 2.3, 1.7],
+      [2.1, 3.8, 1.7],
+    ];
+    for (const [px, ph, pz] of pillarOffsets) {
+      const col = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.65, ph, 8),
+        stoneMat,
+      );
+      col.position.set(px, 2.0 + ph / 2, pz);
+      group.add(col);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.75, 1.1), trimMat);
+    lintel.position.set(0, 5.6, -1.7);
+    lintel.rotation.z = -0.09;
+    group.add(lintel);
+  }
+
+  return group;
+}
+
+const landmarkMaterials: THREE.MeshStandardMaterial[] = [];
+
+const landmarkVisuals = landmarks.map((lm) => {
+  const baseColor = lm.kind === 'statue' ? 0x677278 : 0x897a63;
+  const accentColor = lm.kind === 'statue' ? 0x566167 : 0x706350;
+  const baseMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.9 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.92 });
+  landmarkMaterials.push(baseMat, accentMat);
+
+  const silhouette =
     lm.kind === 'statue'
-      ? new THREE.CylinderGeometry(1.6, 2.4, 11, 7)
-      : new THREE.BoxGeometry(4.5, 8, 4.5);
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: lm.kind === 'statue' ? 0x6f7679 : 0x8a7d68,
-    roughness: 0.9,
-  });
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
-  body.position.y = 4;
-  group.add(body);
+      ? buildStatueSilhouette(lm, baseMat, accentMat)
+      : buildRuinSilhouette(lm, baseMat, accentMat);
+  silhouette.position.set(lm.x, 0, lm.z);
+  silhouette.rotation.y = lm.id === 'moai-ridge' ? 0.35 : lm.id === 'colossus-shoal' ? -0.5 : 0.15;
 
   const ringGeo = new THREE.RingGeometry(lm.radius * 0.85, lm.radius * 0.9, 48);
   ringGeo.rotateX(-Math.PI / 2);
@@ -303,10 +411,10 @@ const landmarkVisuals = landmarks.map((lm) => {
   });
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.position.y = 0.25;
-  group.add(ring);
+  silhouette.add(ring);
 
-  scene.add(group);
-  return { id: lm.id, bodyMat, ringMat };
+  scene.add(silhouette);
+  return { id: lm.id, baseMat, accentMat, ringMat };
 });
 
 for (const zone of sirenZones) {
@@ -326,17 +434,39 @@ for (const zone of sirenZones) {
 boat.add(mapSheet);
 scene.add(boat);
 
+// Multi-peak coastal cliff clusters
 const cliffs = new THREE.Group();
-const cliffMat = new THREE.MeshStandardMaterial({ color: 0x3f545e, roughness: 0.95 });
+const cliffMainMat = new THREE.MeshStandardMaterial({ color: 0x3f545e, roughness: 0.95 });
+const cliffShoulderMat = new THREE.MeshStandardMaterial({ color: 0x33464f, roughness: 0.96 });
 const cliffAngles = [0.4, 1.3, 2.2, 3.1, 4.0, 4.9, 5.7];
 cliffAngles.forEach((angle, idx) => {
+  const cluster = new THREE.Group();
   const radius = 145 + (idx % 3) * 26;
-  const height = 22 + (idx % 4) * 11;
-  const width = 28 + (idx % 2) * 18;
-  const rock = new THREE.Mesh(new THREE.ConeGeometry(width, height, 6), cliffMat);
-  rock.position.set(Math.cos(angle) * radius, height * 0.35 - 2, Math.sin(angle) * radius);
-  rock.rotation.y = angle * 1.7;
-  cliffs.add(rock);
+  const height = 24 + (idx % 4) * 11;
+  const width = 26 + (idx % 2) * 16;
+
+  const mainPeak = new THREE.Mesh(new THREE.ConeGeometry(width, height, 6), cliffMainMat);
+  mainPeak.position.set(0, height * 0.35 - 2, 0);
+  mainPeak.rotation.y = angle * 1.7;
+  cluster.add(mainPeak);
+
+  const westCrag = new THREE.Mesh(
+    new THREE.ConeGeometry(width * 0.62, height * 0.65, 5),
+    cliffShoulderMat,
+  );
+  westCrag.position.set(-width * 0.65, height * 0.16 - 2, width * 0.22);
+  cluster.add(westCrag);
+
+  const eastCrag = new THREE.Mesh(
+    new THREE.ConeGeometry(width * 0.52, height * 0.52, 5),
+    cliffShoulderMat,
+  );
+  eastCrag.position.set(width * 0.68, height * 0.08 - 2, -width * 0.18);
+  cluster.add(eastCrag);
+
+  cluster.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+  cluster.rotation.y = -angle + Math.PI / 2;
+  cliffs.add(cluster);
 });
 scene.add(cliffs);
 
@@ -502,7 +632,8 @@ function animate(now: number): void {
     visual.ringMat.opacity = lm.charted ? 0.55 : 0.18 + lm.progress * 0.35;
     visual.ringMat.color.setHex(lm.charted ? 0x1f6f5c : 0xd9a05b);
     if (lm.charted) {
-      visual.bodyMat.emissive.setHex(0x133830);
+      visual.baseMat.emissive.setHex(0x133830);
+      visual.accentMat.emissive.setHex(0x0f2c26);
     }
   }
 
