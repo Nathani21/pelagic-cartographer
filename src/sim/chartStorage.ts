@@ -1,6 +1,7 @@
 import type { Landmark } from './mapChart';
 
 export const CHART_STORAGE_KEY = 'pelagic-cartographer.chart.v1';
+export const LEGACY_CHART_STORAGE_KEY = 'pelagic-cartographer:charted:v1';
 
 export interface PersistedLandmarkEntry {
   id: string;
@@ -25,6 +26,13 @@ export function serializeChartState(landmarks: readonly Landmark[]): string {
   return JSON.stringify(payload);
 }
 
+function clampProgress(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(1, value));
+}
+
 export function parseChartState(raw: string | null): PersistedChartState | null {
   if (!raw) {
     return null;
@@ -37,35 +45,98 @@ export function parseChartState(raw: string | null): PersistedChartState | null 
     }
 
     const record = parsed as Record<string, unknown>;
-    if (record.version !== 1 || !Array.isArray(record.landmarks)) {
+    if (record.version !== 1) {
       return null;
     }
 
-    const entries: PersistedLandmarkEntry[] = [];
-    for (const item of record.landmarks) {
-      if (!item || typeof item !== 'object') {
-        continue;
+    // Current format: { version: 1, landmarks: [{ id, progress, charted }] }
+    if (Array.isArray(record.landmarks)) {
+      const entries: PersistedLandmarkEntry[] = [];
+      for (const item of record.landmarks) {
+        if (!item || typeof item !== 'object') {
+          continue;
+        }
+        const entry = item as Record<string, unknown>;
+        if (typeof entry.id !== 'string') {
+          continue;
+        }
+        const progress = clampProgress(entry.progress);
+        const charted = Boolean(entry.charted) || progress >= 1;
+        entries.push({
+          id: entry.id,
+          progress: charted ? 1 : progress,
+          charted,
+        });
       }
-      const entry = item as Record<string, unknown>;
-      if (typeof entry.id !== 'string') {
-        continue;
-      }
-      const rawProgress = typeof entry.progress === 'number' && Number.isFinite(entry.progress)
-        ? entry.progress
-        : 0;
-      const clampedProgress = Math.max(0, Math.min(1, rawProgress));
-      const charted = Boolean(entry.charted) || clampedProgress >= 1;
-      entries.push({
-        id: entry.id,
-        progress: charted ? 1 : clampedProgress,
-        charted,
-      });
+      return { version: 1, landmarks: entries };
     }
 
-    return { version: 1, landmarks: entries };
+    // Legacy format: { version: 1, chartedIds: string[], bestProgress: Record<string, number> }
+    if (Array.isArray(record.chartedIds) || (record.bestProgress && typeof record.bestProgress === 'object')) {
+      const chartedSet = new Set(
+        Array.isArray(record.chartedIds)
+          ? record.chartedIds.filter((id): id is string => typeof id === 'string')
+          : [],
+      );
+      const bestProgressRecord =
+        record.bestProgress && typeof record.bestProgress === 'object'
+          ? (record.bestProgress as Record<string, unknown>)
+          : {};
+
+      const ids = new Set<string>([...chartedSet, ...Object.keys(bestProgressRecord)]);
+      const entries: PersistedLandmarkEntry[] = [];
+      for (const id of ids) {
+        const progress = clampProgress(bestProgressRecord[id]);
+        const charted = chartedSet.has(id) || progress >= 1;
+        entries.push({
+          id,
+          progress: charted ? 1 : progress,
+          charted,
+        });
+      }
+      return { version: 1, landmarks: entries };
+    }
+
+    return null;
   } catch {
     return null;
   }
+}
+
+export function loadChartStateFromStorage(
+  storage: Pick<Storage, 'getItem' | 'setItem'>,
+): PersistedChartState | null {
+  let primaryRaw: string | null = null;
+  try {
+    primaryRaw = storage.getItem(CHART_STORAGE_KEY);
+  } catch {
+    primaryRaw = null;
+  }
+
+  const parsedPrimary = parseChartState(primaryRaw);
+  if (parsedPrimary) {
+    return parsedPrimary;
+  }
+
+  let legacyRaw: string | null = null;
+  try {
+    legacyRaw = storage.getItem(LEGACY_CHART_STORAGE_KEY);
+  } catch {
+    legacyRaw = null;
+  }
+
+  const parsedLegacy = parseChartState(legacyRaw);
+  if (!parsedLegacy) {
+    return null;
+  }
+
+  try {
+    storage.setItem(CHART_STORAGE_KEY, JSON.stringify(parsedLegacy));
+  } catch {
+    // Ignore storage quota/private-mode errors during migration
+  }
+
+  return parsedLegacy;
 }
 
 export function applyPersistedChartState(
