@@ -19,6 +19,7 @@ import {
 import {
   applyPersistedChartState,
   CHART_STORAGE_KEY,
+  loadChartStateFromStorage,
   parseChartState,
   serializeChartState,
 } from './sim/chartStorage';
@@ -188,13 +189,12 @@ const mapTex = new THREE.CanvasTexture(mapCanvas);
 mapSheet.material = new THREE.MeshBasicMaterial({ map: mapTex, side: THREE.DoubleSide });
 
 let landmarks: Landmark[] = createInitialLandmarks();
-let savedChartRaw: string | null = null;
 try {
-  savedChartRaw = window.localStorage.getItem(CHART_STORAGE_KEY);
+  const loadedChart = loadChartStateFromStorage(window.localStorage);
+  landmarks = applyPersistedChartState(landmarks, loadedChart);
 } catch {
-  savedChartRaw = null;
+  // Ignore storage access errors in restricted contexts
 }
-landmarks = applyPersistedChartState(landmarks, parseChartState(savedChartRaw));
 
 const sirenZones: SirenZone[] = createInitialSirenZones();
 let sirenResistance = 1;
