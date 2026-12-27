@@ -45,9 +45,9 @@ const camera = new THREE.PerspectiveCamera(
   450,
 );
 
-scene.add(new THREE.HemisphereLight(0xd8e8f0, 0x2b414d, 1.05));
-const sun = new THREE.DirectionalLight(0xfff1dc, 1.5);
-sun.position.set(24, 36, 18);
+scene.add(new THREE.HemisphereLight(0xd8e8f0, 0x2b414d, 1.08));
+const sun = new THREE.DirectionalLight(0xffe8c8, 1.55);
+sun.position.set(120, 44, -140);
 scene.add(sun);
 
 // Sky dome with vertical horizon-to-zenith gradient (no external assets, CSP-safe)
@@ -206,6 +206,37 @@ let lastMapRedraw = -1;
 let bannerText = '';
 let bannerUntilSec = 0;
 
+function drawCompassRose(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = 'rgba(59, 45, 34, 0.65)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#9e2a2b';
+  ctx.beginPath();
+  ctx.moveTo(0, -r + 2);
+  ctx.lineTo(4.5, 0);
+  ctx.lineTo(0, -3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#3b2d22';
+  ctx.beginPath();
+  ctx.moveTo(0, r - 2);
+  ctx.lineTo(-4.5, 0);
+  ctx.lineTo(0, 3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillStyle = '#3b2d22';
+  ctx.fillText('N', -4, -r - 4);
+  ctx.restore();
+}
+
 function redrawMap(state: BoatState, nowSec: number): void {
   if (!mapCtx || nowSec - lastMapRedraw < 0.15) {
     return;
@@ -217,18 +248,26 @@ function redrawMap(state: BoatState, nowSec: number): void {
 
   mapCtx.strokeStyle = 'rgba(72, 56, 36, 0.22)';
   mapCtx.lineWidth = 1;
-  for (let g = 0; g <= mapCanvas.width; g += 32) {
+  for (let g = 24; g <= mapCanvas.width - 24; g += 32) {
     mapCtx.beginPath();
-    mapCtx.moveTo(g, 0);
-    mapCtx.lineTo(g, mapCanvas.height);
+    mapCtx.moveTo(g, 16);
+    mapCtx.lineTo(g, mapCanvas.height - 16);
     mapCtx.stroke();
   }
-  for (let g = 0; g <= mapCanvas.height; g += 32) {
+  for (let g = 24; g <= mapCanvas.height - 24; g += 32) {
     mapCtx.beginPath();
-    mapCtx.moveTo(0, g);
-    mapCtx.lineTo(mapCanvas.width, g);
+    mapCtx.moveTo(16, g);
+    mapCtx.lineTo(mapCanvas.width - 16, g);
     mapCtx.stroke();
   }
+
+  // Parchment frame & corner registration ticks
+  mapCtx.strokeStyle = '#5c4632';
+  mapCtx.lineWidth = 3;
+  mapCtx.strokeRect(12, 12, mapCanvas.width - 24, mapCanvas.height - 24);
+  mapCtx.strokeStyle = 'rgba(92, 70, 50, 0.45)';
+  mapCtx.lineWidth = 1;
+  mapCtx.strokeRect(18, 18, mapCanvas.width - 36, mapCanvas.height - 36);
 
   const scale = 1.45;
   const cx = mapCanvas.width / 2;
@@ -273,6 +312,8 @@ function redrawMap(state: BoatState, nowSec: number): void {
   mapCtx.closePath();
   mapCtx.fill();
   mapCtx.restore();
+
+  drawCompassRose(mapCtx, mapCanvas.width - 54, 58, 18);
 
   mapTex.needsUpdate = true;
 }
@@ -334,7 +375,6 @@ function buildRuinSilhouette(
   const group = new THREE.Group();
   const isPharos = lm.id === 'pharos-ruin';
 
-  // Stepped foundation
   const step1 = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.1, 7.2), stoneMat);
   step1.position.y = 0.55;
   const step2 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.9, 5.6), trimMat);
@@ -342,7 +382,6 @@ function buildRuinSilhouette(
   group.add(step1, step2);
 
   if (isPharos) {
-    // Tapered lighthouse ruin with broken crown
     const lowerShaft = new THREE.Mesh(
       new THREE.CylinderGeometry(2.1, 2.9, 6.2, 6),
       stoneMat,
@@ -361,7 +400,6 @@ function buildRuinSilhouette(
     brokenSpire.rotation.z = 0.14;
     group.add(lowerShaft, upperShaft, brokenSpire);
   } else {
-    // Sunken agora colonnade and fractured arch
     const pillarOffsets: Array<[number, number, number]> = [
       [-2.1, 3.4, -1.7],
       [2.1, 2.8, -1.7],
@@ -385,14 +423,11 @@ function buildRuinSilhouette(
   return group;
 }
 
-const landmarkMaterials: THREE.MeshStandardMaterial[] = [];
-
 const landmarkVisuals = landmarks.map((lm) => {
   const baseColor = lm.kind === 'statue' ? 0x677278 : 0x897a63;
   const accentColor = lm.kind === 'statue' ? 0x566167 : 0x706350;
   const baseMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.9 });
   const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.92 });
-  landmarkMaterials.push(baseMat, accentMat);
 
   const silhouette =
     lm.kind === 'statue'
@@ -414,10 +449,10 @@ const landmarkVisuals = landmarks.map((lm) => {
   silhouette.add(ring);
 
   scene.add(silhouette);
-  return { id: lm.id, baseMat, accentMat, ringMat };
+  return { id: lm.id, baseMat, accentMat, ringMat, chartedGlowApplied: false };
 });
 
-for (const zone of sirenZones) {
+const sirenVisuals = sirenZones.map((zone, idx) => {
   const hazardGeo = new THREE.RingGeometry(zone.radius * 0.92, zone.radius, 48);
   hazardGeo.rotateX(-Math.PI / 2);
   const hazardMat = new THREE.MeshBasicMaterial({
@@ -429,7 +464,8 @@ for (const zone of sirenZones) {
   const hazardMesh = new THREE.Mesh(hazardGeo, hazardMat);
   hazardMesh.position.set(zone.x, 0.2, zone.z);
   scene.add(hazardMesh);
-}
+  return { mesh: hazardMesh, mat: hazardMat, phase: idx * 1.4 };
+});
 
 boat.add(mapSheet);
 scene.add(boat);
@@ -631,10 +667,18 @@ function animate(now: number): void {
     if (!lm) continue;
     visual.ringMat.opacity = lm.charted ? 0.55 : 0.18 + lm.progress * 0.35;
     visual.ringMat.color.setHex(lm.charted ? 0x1f6f5c : 0xd9a05b);
-    if (lm.charted) {
+    if (lm.charted && !visual.chartedGlowApplied) {
       visual.baseMat.emissive.setHex(0x133830);
       visual.accentMat.emissive.setHex(0x0f2c26);
+      visual.chartedGlowApplied = true;
     }
+  }
+
+  for (const sv of sirenVisuals) {
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.4 + sv.phase);
+    sv.mat.opacity = 0.14 + pulse * 0.16;
+    const scale = 0.985 + pulse * 0.025;
+    sv.mesh.scale.set(scale, 1, scale);
   }
 
   if (elapsed - lastTrailSample >= 0.5) {
