@@ -676,7 +676,10 @@ function getNearestUnchartedBearing(state: BoatState): string {
   const dx = nearest.x - state.x;
   const dz = nearest.z - state.z;
   const worldAngle = Math.atan2(dx, -dz);
-  const rel = Math.atan2(Math.sin(worldAngle - state.heading), Math.cos(worldAngle - state.heading));
+  const rel = Math.atan2(
+    Math.sin(worldAngle + state.heading),
+    Math.cos(worldAngle + state.heading),
+  );
   const deg = Math.round((rel * 180) / Math.PI);
   const dir = Math.abs(deg) <= 18 ? 'ahead' : deg < 0 ? `${Math.abs(deg)}°L` : `${deg}°R`;
   return `${nearest.name} ${dir}`;
