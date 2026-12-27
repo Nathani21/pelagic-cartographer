@@ -1,14 +1,32 @@
 # Pelagic Cartographer
 
-Browser-based maritime cartography game: stay aboard a small boat, chart coastal statues and ruins, and resist siren calls.
+A browser-based maritime cartography game built with Vite, TypeScript, Three.js, and Vitest. Stay aboard a small skiff, chart coastal statues and ruins, read the first-person parchment map, and resist siren call hazards.
+
+Live build: [pelagic-cartographer.vercel.app](https://pelagic-cartographer.vercel.app)
 
 ## Controls
-- `W` / `S` or `Up` / `Down`: throttle / reverse
-- `A` / `D` or `Left` / `Right`: steer
-- `Q` / `E`: shift position on deck (clamped to boat bounds)
-- `M`: toggle first-person map view
 
-## Commands
-- `npm test` — run Vitest unit tests
-- `npm run typecheck` — run TypeScript check
-- `npm run build` — build production bundle into `dist/`
+- `WASD` or Arrow keys: throttle and steer the skiff
+- `Q` / `E`: shift deck position
+- `M`: toggle the first-person parchment map
+- `Space`: resist siren pull while inside a hazard zone
+
+## Features
+
+- **Procedural skiff & horizon:** Tapered bow deck, gunwales, benches, outboard motor silhouette with motion vibration, bow lantern, gradient sky dome with fog isolation, and vertex-displaced wave surface.
+- **Layered coastal landmarks & cliffs:** Statues (*Moai Ridge*, *Colossus Shoal*), ruins (*Pharos Ruin*, *Sunken Agora*), and multi-peak cliff clusters with charting progress rings and completion glow.
+- **Diegetic navigation & hazards:** Pulsing siren rings, Web Audio engine and siren cues (unlocked on first gesture), and a framed parchment map complete with trail history and compass rose.
+- **Multi-tab persistence:** Charted progress persists to `localStorage` under `pelagic-cartographer.chart.v1` with safe parsing and cross-tab merge helpers.
+
+## Architecture
+
+- `src/sim/`: Pure simulation, charting, siren, and storage logic (`boatSim.ts`, `mapChart.ts`, `sirenSim.ts`, `chartStorage.ts`) with no DOM or Three.js dependencies.
+- `src/main.ts`: Three.js rendering, input listeners, Web Audio cues, HUD updates, and `localStorage` I/O.
+- `tests/`: Vitest unit tests covering simulation steps, charting, siren resistance, and storage serialization/reset.
+
+## Development
+
+```bash
+npm run typecheck
+npm test
+npm run build
