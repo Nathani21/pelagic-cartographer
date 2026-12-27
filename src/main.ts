@@ -34,40 +34,58 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8da7b5);
-scene.fog = new THREE.FogExp2(0x9fb2bc, 0.0085);
+const horizonHex = 0xa8b7be;
+scene.background = new THREE.Color(horizonHex);
+scene.fog = new THREE.FogExp2(horizonHex, 0.0068);
 
 const camera = new THREE.PerspectiveCamera(
   60,
   window.innerWidth / window.innerHeight,
   0.1,
-  450,
+  520,
 );
 
-scene.add(new THREE.HemisphereLight(0xd8e8f0, 0x2b414d, 1.08));
-const sun = new THREE.DirectionalLight(0xffe8c8, 1.55);
-sun.position.set(120, 44, -140);
+scene.add(new THREE.HemisphereLight(0xe4eff4, 0x223844, 1.18));
+const sun = new THREE.DirectionalLight(0xffe4be, 1.75);
+sun.position.set(140, 52, -160);
 scene.add(sun);
 
-// Sky dome with vertical horizon-to-zenith gradient (no external assets, CSP-safe)
+// Sky dome with atmospheric horizon band and soft cloud streaks (CSP-safe)
 const skyCanvas = document.createElement('canvas');
-skyCanvas.width = 32;
+skyCanvas.width = 256;
 skyCanvas.height = 256;
 const skyCtx = skyCanvas.getContext('2d');
 if (skyCtx) {
   const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#36566b');
-  grad.addColorStop(0.52, '#8da7b5');
-  grad.addColorStop(0.76, '#d9cfc0');
-  grad.addColorStop(1.0, '#6d8796');
+  grad.addColorStop(0.0, '#27455a');
+  grad.addColorStop(0.36, '#5c7d90');
+  grad.addColorStop(0.54, '#9ab0ba');
+  grad.addColorStop(0.68, '#d8cfc0');
+  grad.addColorStop(0.82, '#a8b7be');
+  grad.addColorStop(1.0, '#5a727f');
   skyCtx.fillStyle = grad;
-  skyCtx.fillRect(0, 0, 32, 256);
+  skyCtx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 28; i += 1) {
+    const y = 78 + ((i * 29) % 92);
+    const x = (i * 53) % 256;
+    const w = 48 + (i % 5) * 26;
+    const h = 4 + (i % 3) * 3;
+    skyCtx.fillStyle = i % 2 === 0 ? 'rgba(244, 238, 226, 0.14)' : 'rgba(65, 92, 108, 0.12)';
+    skyCtx.fillRect(x, y, w, h);
+    if (x + w > 256) {
+      skyCtx.fillRect(x - 256, y, w, h);
+    }
+  }
 }
 const skyTex = new THREE.CanvasTexture(skyCanvas);
+skyTex.wrapS = THREE.RepeatWrapping;
+skyTex.wrapT = THREE.ClampToEdgeWrapping;
 const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(320, 24, 16),
+  new THREE.SphereGeometry(380, 28, 18),
   new THREE.MeshBasicMaterial({
     map: skyTex,
     side: THREE.BackSide,
@@ -77,13 +95,13 @@ const skyDome = new THREE.Mesh(
 );
 scene.add(skyDome);
 
-const waterGeo = new THREE.PlaneGeometry(500, 500, 96, 96);
+const waterGeo = new THREE.PlaneGeometry(560, 560, 104, 104);
 waterGeo.rotateX(-Math.PI / 2);
 
 const waterMat = new THREE.MeshStandardMaterial({
-  color: 0x1e4c5e,
-  roughness: 0.22,
-  metalness: 0.45,
+  color: 0x1b4b5e,
+  roughness: 0.24,
+  metalness: 0.42,
 });
 
 const water = new THREE.Mesh(waterGeo, waterMat);
@@ -98,25 +116,25 @@ shimmerCanvas.width = 128;
 shimmerCanvas.height = 128;
 const sCtx = shimmerCanvas.getContext('2d');
 if (sCtx) {
-  sCtx.fillStyle = '#245264';
+  sCtx.fillStyle = '#204f62';
   sCtx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 240; i += 1) {
+  for (let i = 0; i < 280; i += 1) {
     const x = (i * 37) % 128;
     const y = (i * 73) % 128;
-    sCtx.fillStyle = i % 3 === 0 ? 'rgba(215, 236, 242, 0.14)' : 'rgba(12, 32, 42, 0.16)';
-    sCtx.fillRect(x, y, 14, 2);
+    sCtx.fillStyle = i % 4 === 0 ? 'rgba(232, 245, 248, 0.2)' : 'rgba(11, 31, 41, 0.16)';
+    sCtx.fillRect(x, y, 16, 2);
   }
 }
 const shimmerTex = new THREE.CanvasTexture(shimmerCanvas);
 shimmerTex.wrapS = THREE.RepeatWrapping;
 shimmerTex.wrapT = THREE.RepeatWrapping;
-shimmerTex.repeat.set(28, 28);
+shimmerTex.repeat.set(32, 32);
 waterMat.map = shimmerTex;
 waterMat.needsUpdate = true;
 
 const boat = new THREE.Group();
 
-// Procedural skiff hull (replaces the plain white box)
+// Procedural skiff hull
 const skiffGroup = new THREE.Group();
 const hullMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.58 });
 const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b2d22, roughness: 0.72 });
@@ -170,6 +188,24 @@ const lanternBulb = new THREE.Mesh(
 );
 lanternBulb.position.set(0, 1.05, -2.15);
 skiffGroup.add(lanternBulb);
+
+// Subtle V-wake ribbons trailing the hull
+const wakeMat = new THREE.MeshBasicMaterial({
+  color: 0xdcebf0,
+  transparent: true,
+  opacity: 0.28,
+  side: THREE.DoubleSide,
+  depthWrite: false,
+});
+const portWake = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 6.2), wakeMat);
+portWake.rotation.x = -Math.PI / 2;
+portWake.rotation.z = -0.26;
+portWake.position.set(-1.35, 0.08, 4.9);
+const starboardWake = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 6.2), wakeMat);
+starboardWake.rotation.x = -Math.PI / 2;
+starboardWake.rotation.z = 0.26;
+starboardWake.position.set(1.35, 0.08, 4.9);
+skiffGroup.add(portWake, starboardWake);
 
 boat.add(skiffGroup);
 
@@ -261,7 +297,6 @@ function redrawMap(state: BoatState, nowSec: number): void {
     mapCtx.stroke();
   }
 
-  // Parchment frame & corner registration ticks
   mapCtx.strokeStyle = '#5c4632';
   mapCtx.lineWidth = 3;
   mapCtx.strokeRect(12, 12, mapCanvas.width - 24, mapCanvas.height - 24);
@@ -448,8 +483,23 @@ const landmarkVisuals = landmarks.map((lm) => {
   ring.position.y = 0.25;
   silhouette.add(ring);
 
+  // Subtle beacon pillar for uncharted landmarks so horizon navigation reads clearly
+  const beaconMat = new THREE.MeshBasicMaterial({
+    color: 0xe6c88a,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const beacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 1.4, 24, 12, 1, true),
+    beaconMat,
+  );
+  beacon.position.y = 12;
+  silhouette.add(beacon);
+
   scene.add(silhouette);
-  return { id: lm.id, baseMat, accentMat, ringMat, chartedGlowApplied: false };
+  return { id: lm.id, baseMat, accentMat, ringMat, beaconMat, chartedGlowApplied: false };
 });
 
 const sirenVisuals = sirenZones.map((zone, idx) => {
@@ -470,35 +520,48 @@ const sirenVisuals = sirenZones.map((zone, idx) => {
 boat.add(mapSheet);
 scene.add(boat);
 
-// Multi-peak coastal cliff clusters
+// Stepped coastal headland clusters & sea stacks (replaces sharp isolated cones)
 const cliffs = new THREE.Group();
-const cliffMainMat = new THREE.MeshStandardMaterial({ color: 0x3f545e, roughness: 0.95 });
-const cliffShoulderMat = new THREE.MeshStandardMaterial({ color: 0x33464f, roughness: 0.96 });
+const cliffMainMat = new THREE.MeshStandardMaterial({ color: 0x425660, roughness: 0.95 });
+const cliffShoulderMat = new THREE.MeshStandardMaterial({ color: 0x33454e, roughness: 0.96 });
+const cliffLedgeMat = new THREE.MeshStandardMaterial({ color: 0x566870, roughness: 0.92 });
 const cliffAngles = [0.4, 1.3, 2.2, 3.1, 4.0, 4.9, 5.7];
+
 cliffAngles.forEach((angle, idx) => {
   const cluster = new THREE.Group();
-  const radius = 145 + (idx % 3) * 26;
-  const height = 24 + (idx % 4) * 11;
-  const width = 26 + (idx % 2) * 16;
+  const radius = 152 + (idx % 3) * 24;
+  const height = 18 + (idx % 4) * 7;
+  const width = 28 + (idx % 2) * 14;
 
-  const mainPeak = new THREE.Mesh(new THREE.ConeGeometry(width, height, 6), cliffMainMat);
-  mainPeak.position.set(0, height * 0.35 - 2, 0);
-  mainPeak.rotation.y = angle * 1.7;
-  cluster.add(mainPeak);
-
-  const westCrag = new THREE.Mesh(
-    new THREE.ConeGeometry(width * 0.62, height * 0.65, 5),
+  const baseShelf = new THREE.Mesh(
+    new THREE.CylinderGeometry(width * 0.88, width * 1.18, height * 0.45, 7),
     cliffShoulderMat,
   );
-  westCrag.position.set(-width * 0.65, height * 0.16 - 2, width * 0.22);
-  cluster.add(westCrag);
+  baseShelf.position.set(0, height * 0.16, 0);
+  cluster.add(baseShelf);
 
-  const eastCrag = new THREE.Mesh(
-    new THREE.ConeGeometry(width * 0.52, height * 0.52, 5),
+  const ridgeCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(width * 0.42, width * 0.72, height * 0.58, 6),
+    cliffMainMat,
+  );
+  ridgeCap.position.set(-width * 0.12, height * 0.52, 0);
+  ridgeCap.rotation.z = 0.08;
+  cluster.add(ridgeCap);
+
+  const westLedge = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.75, height * 0.34, width * 0.52),
+    cliffLedgeMat,
+  );
+  westLedge.position.set(-width * 0.72, height * 0.18, width * 0.18);
+  westLedge.rotation.y = 0.32;
+  cluster.add(westLedge);
+
+  const seaStack = new THREE.Mesh(
+    new THREE.CylinderGeometry(width * 0.14, width * 0.26, height * 0.48, 5),
     cliffShoulderMat,
   );
-  eastCrag.position.set(width * 0.68, height * 0.08 - 2, -width * 0.18);
-  cluster.add(eastCrag);
+  seaStack.position.set(width * 0.96, height * 0.14, -width * 0.28);
+  cluster.add(seaStack);
 
   cluster.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
   cluster.rotation.y = -angle + Math.PI / 2;
@@ -594,6 +657,31 @@ const upVec = new THREE.Vector3(0, 1, 0);
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 
+function getNearestUnchartedBearing(state: BoatState): string {
+  const remaining = landmarks.filter((l) => !l.charted);
+  if (remaining.length === 0) {
+    return 'All charted';
+  }
+  let nearest = remaining[0];
+  let bestDistSq = Number.POSITIVE_INFINITY;
+  for (const lm of remaining) {
+    const dx = lm.x - state.x;
+    const dz = lm.z - state.z;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      nearest = lm;
+    }
+  }
+  const dx = nearest.x - state.x;
+  const dz = nearest.z - state.z;
+  const worldAngle = Math.atan2(dx, -dz);
+  const rel = Math.atan2(Math.sin(worldAngle - state.heading), Math.cos(worldAngle - state.heading));
+  const deg = Math.round((rel * 180) / Math.PI);
+  const dir = Math.abs(deg) <= 18 ? 'ahead' : deg < 0 ? `${Math.abs(deg)}°L` : `${deg}°R`;
+  return `${nearest.name} ${dir}`;
+}
+
 function renderHud(
   state: BoatState,
   activeZoneId: string | null,
@@ -602,11 +690,12 @@ function renderHud(
 ): void {
   const modeLabel = state.mapMode ? 'Map (1st-person)' : 'Deck (3rd-person)';
   const chartedCount = landmarks.filter((l) => l.charted).length;
+  const bearing = getNearestUnchartedBearing(state);
   const sirenStatus = activeZoneId
     ? ` | Siren: ${Math.round(resistance * 100)}% (Space)`
     : '';
   const banner = bannerText && nowSec < bannerUntilSec ? ` | ${bannerText}` : '';
-  hud!.textContent = `${modeLabel} | ${chartedCount}/${landmarks.length} charted${sirenStatus}${banner} | WASD/Arrows: move & steer | Q/E: deck | M: map`;
+  hud!.textContent = `${modeLabel} | ${chartedCount}/${landmarks.length} charted | Next: ${bearing}${sirenStatus}${banner} | WASD/Arrows: move & steer | Q/E: deck | M: map`;
 }
 
 function animate(now: number): void {
@@ -667,6 +756,7 @@ function animate(now: number): void {
     if (!lm) continue;
     visual.ringMat.opacity = lm.charted ? 0.55 : 0.18 + lm.progress * 0.35;
     visual.ringMat.color.setHex(lm.charted ? 0x1f6f5c : 0xd9a05b);
+    visual.beaconMat.opacity = lm.charted ? 0.03 : 0.12 + 0.05 * Math.sin(elapsed * 1.8);
     if (lm.charted && !visual.chartedGlowApplied) {
       visual.baseMat.emissive.setHex(0x133830);
       visual.accentMat.emissive.setHex(0x0f2c26);
@@ -715,6 +805,8 @@ function animate(now: number): void {
   boat.quaternion.copy(waveQuat).multiply(yawQuat);
 
   outboardGroup.position.y = Math.sin(elapsed * 55) * 0.012 * Math.min(1, Math.abs(boatState.speed) * 0.25);
+  const wakeFactor = Math.min(1, Math.max(0, boatState.speed / 8));
+  wakeMat.opacity = 0.06 + wakeFactor * 0.28;
 
   mapSheet.visible = boatState.mapMode;
 
