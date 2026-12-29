@@ -620,17 +620,20 @@ cliffAngles.forEach((angle, idx) => {
   westLedge.rotation.y = 0.32;
   cluster.add(westLedge);
 
+  const stackLocalX = width * 0.96;
+  const stackLocalZ = -width * 0.28;
   const seaStack = new THREE.Mesh(
     new THREE.CylinderGeometry(width * 0.14, width * 0.26, height * 0.48, 5),
     cliffShoulderMat,
   );
-  seaStack.position.set(width * 0.96, height * 0.14, -width * 0.28);
+  seaStack.position.set(stackLocalX, height * 0.14, stackLocalZ);
   cluster.add(seaStack);
 
   const cx = Math.cos(angle) * radius;
   const cz = Math.sin(angle) * radius;
+  const rotY = -angle + Math.PI / 2;
   cluster.position.set(cx, 0, cz);
-  cluster.rotation.y = -angle + Math.PI / 2;
+  cluster.rotation.y = rotY;
   cliffs.add(cluster);
 
   collisionObstacles.push({
@@ -638,6 +641,17 @@ cliffAngles.forEach((angle, idx) => {
     x: cx,
     z: cz,
     radius: width * 0.92,
+  });
+
+  const cosR = Math.cos(rotY);
+  const sinR = Math.sin(rotY);
+  const stackWorldX = cx + stackLocalX * cosR + stackLocalZ * sinR;
+  const stackWorldZ = cz - stackLocalX * sinR + stackLocalZ * cosR;
+  collisionObstacles.push({
+    id: `sea-stack-${idx}`,
+    x: stackWorldX,
+    z: stackWorldZ,
+    radius: width * 0.32,
   });
 });
 scene.add(cliffs);
@@ -830,7 +844,7 @@ function animate(now: number): void {
   const resolvedPos = resolveCircleCollisions(
     boatState.x,
     boatState.z,
-    2.2,
+    3.95,
     collisionObstacles,
   );
   if (resolvedPos.collided) {
@@ -916,6 +930,7 @@ function animate(now: number): void {
   const wakeFactor = Math.min(1, Math.max(0, boatState.speed / 8));
   wakeMat.opacity = 0.06 + wakeFactor * 0.28;
 
+  cartographerGroup.visible = !boatState.mapMode;
   mapSheet.visible = boatState.mapMode;
 
   if (engineOsc && engineGain && audioCtx) {
