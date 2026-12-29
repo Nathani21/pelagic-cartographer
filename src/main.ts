@@ -38,7 +38,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.02;
 
 const scene = new THREE.Scene();
 const horizonHex = 0x8ea3ad;
@@ -52,12 +52,12 @@ const camera = new THREE.PerspectiveCamera(
   520,
 );
 
-scene.add(new THREE.HemisphereLight(0xd9e8ef, 0x1b303b, 1.15));
-const sun = new THREE.DirectionalLight(0xffdfb8, 1.7);
+scene.add(new THREE.HemisphereLight(0xd9e8ef, 0x1b303b, 1.18));
+const sun = new THREE.DirectionalLight(0xffdfb8, 1.35);
 sun.position.set(140, 48, -160);
 scene.add(sun);
 
-// Sky dome with moody horizon band, sun glow, and layered cloud banks
+// Sky dome with moody horizon band, soft sun glow, and layered cloud banks
 const skyCanvas = document.createElement('canvas');
 skyCanvas.width = 512;
 skyCanvas.height = 256;
@@ -74,7 +74,7 @@ if (skyCtx) {
   skyCtx.fillRect(0, 0, 512, 256);
 
   const sunGlow = skyCtx.createRadialGradient(372, 138, 6, 372, 138, 95);
-  sunGlow.addColorStop(0, 'rgba(255, 235, 198, 0.45)');
+  sunGlow.addColorStop(0, 'rgba(255, 235, 198, 0.36)');
   sunGlow.addColorStop(1, 'rgba(255, 235, 198, 0)');
   skyCtx.fillStyle = sunGlow;
   skyCtx.fillRect(0, 0, 512, 256);
@@ -84,7 +84,7 @@ if (skyCtx) {
     const x = (i * 61) % 512;
     const w = 54 + (i % 6) * 28;
     const h = 5 + (i % 3) * 4;
-    skyCtx.fillStyle = i % 3 === 0 ? 'rgba(232, 226, 214, 0.16)' : 'rgba(52, 76, 90, 0.16)';
+    skyCtx.fillStyle = i % 3 === 0 ? 'rgba(232, 226, 214, 0.14)' : 'rgba(52, 76, 90, 0.16)';
     skyCtx.fillRect(x, y, w, h);
     if (x + w > 512) {
       skyCtx.fillRect(x - 512, y, w, h);
@@ -110,8 +110,8 @@ waterGeo.rotateX(-Math.PI / 2);
 
 const waterMat = new THREE.MeshStandardMaterial({
   color: 0x163f50,
-  roughness: 0.25,
-  metalness: 0.45,
+  roughness: 0.44,
+  metalness: 0.2,
 });
 
 const water = new THREE.Mesh(waterGeo, waterMat);
@@ -122,38 +122,61 @@ const waterBasePos = new Float32Array(waterPosAttr.array.length);
 waterBasePos.set(waterPosAttr.array);
 
 const shimmerCanvas = document.createElement('canvas');
-shimmerCanvas.width = 128;
-shimmerCanvas.height = 128;
+shimmerCanvas.width = 256;
+shimmerCanvas.height = 256;
 const sCtx = shimmerCanvas.getContext('2d');
 if (sCtx) {
-  sCtx.fillStyle = '#1b4557';
-  sCtx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 320; i += 1) {
-    const x = (i * 37) % 128;
-    const y = (i * 73) % 128;
-    sCtx.fillStyle = i % 4 === 0 ? 'rgba(218, 238, 244, 0.22)' : 'rgba(8, 25, 34, 0.2)';
-    sCtx.fillRect(x, y, 18, 2);
+  sCtx.fillStyle = '#194152';
+  sCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 640; i += 1) {
+    const x = (i * 53) % 256;
+    const y = (i * 97) % 256;
+    const w = 14 + (i % 4) * 10;
+    sCtx.fillStyle =
+      i % 7 === 0
+        ? 'rgba(220, 238, 244, 0.22)'
+        : i % 3 === 0
+          ? 'rgba(42, 88, 106, 0.24)'
+          : 'rgba(8, 24, 32, 0.22)';
+    sCtx.fillRect(x, y, w, 2);
   }
 }
 const shimmerTex = new THREE.CanvasTexture(shimmerCanvas);
 shimmerTex.wrapS = THREE.RepeatWrapping;
 shimmerTex.wrapT = THREE.RepeatWrapping;
-shimmerTex.repeat.set(34, 34);
+shimmerTex.repeat.set(30, 30);
 waterMat.map = shimmerTex;
 waterMat.needsUpdate = true;
 
-// Low-poly drifting mist banks & distant seabirds to break up empty sea/sky
+// Soft radial-gradient mist puffs (replaces boxy mist geometry)
+const mistCanvas = document.createElement('canvas');
+mistCanvas.width = 128;
+mistCanvas.height = 64;
+const mCtx = mistCanvas.getContext('2d');
+if (mCtx) {
+  const mg = mCtx.createRadialGradient(64, 32, 4, 64, 32, 58);
+  mg.addColorStop(0.0, 'rgba(206, 218, 224, 0.34)');
+  mg.addColorStop(0.55, 'rgba(182, 198, 206, 0.16)');
+  mg.addColorStop(1.0, 'rgba(182, 198, 206, 0)');
+  mCtx.fillStyle = mg;
+  mCtx.fillRect(0, 0, 128, 64);
+}
+const mistTex = new THREE.CanvasTexture(mistCanvas);
 const mistBankMat = new THREE.MeshBasicMaterial({
-  color: 0xb7c6cd,
+  map: mistTex,
   transparent: true,
-  opacity: 0.14,
+  opacity: 0.72,
+  side: THREE.DoubleSide,
   depthWrite: false,
 });
-const mistBanks = Array.from({ length: 14 }, (_, idx) => {
-  const angle = (idx / 14) * Math.PI * 2;
-  const dist = 78 + (idx % 3) * 34;
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(36 + (idx % 4) * 14, 4.5, 8), mistBankMat);
-  mesh.position.set(Math.cos(angle) * dist, 2.2, Math.sin(angle) * dist);
+const mistBanks = Array.from({ length: 16 }, (_, idx) => {
+  const angle = (idx / 16) * Math.PI * 2;
+  const dist = 68 + (idx % 3) * 34;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(48 + (idx % 4) * 14, 14 + (idx % 2) * 5),
+    mistBankMat,
+  );
+  mesh.position.set(Math.cos(angle) * dist, 5.2, Math.sin(angle) * dist);
   mesh.rotation.y = -angle + Math.PI / 2;
   scene.add(mesh);
   return { mesh, angle, dist, phase: idx * 0.7 };
@@ -218,19 +241,23 @@ const aftBench = new THREE.Mesh(benchGeo, trimMat);
 aftBench.position.set(0, 0.56, 1.25);
 skiffGroup.add(midBench, aftBench);
 
-// Seated cartographer silhouette with oilskin coat & wide-brim hat
+// Seated cartographer silhouette with oilskin coat, scarf, & wide-brim hat
 const cartographerGroup = new THREE.Group();
 const coatMat = new THREE.MeshStandardMaterial({ color: 0x2f3e46, roughness: 0.85 });
 const hatMat = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.82 });
+const scarfMat = new THREE.MeshStandardMaterial({ color: 0x8a3d34, roughness: 0.9 });
 const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.78, 8), coatMat);
 torso.position.set(0, 1.0, 0.35);
+const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.055, 8, 14), scarfMat);
+scarf.rotation.x = Math.PI / 2;
+scarf.position.set(0, 1.38, 0.35);
 const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), coatMat);
 head.position.set(0, 1.54, 0.35);
 const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.05, 12), hatMat);
 brim.position.set(0, 1.65, 0.35);
 const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.16, 10), hatMat);
 crown.position.set(0, 1.74, 0.35);
-cartographerGroup.add(torso, head, brim, crown);
+cartographerGroup.add(torso, scarf, head, brim, crown);
 skiffGroup.add(cartographerGroup);
 
 const outboardGroup = new THREE.Group();
@@ -246,13 +273,15 @@ const lanternBulb = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ color: 0xffdfa0 }),
 );
 lanternBulb.position.set(0, 1.05, -2.15);
-skiffGroup.add(lanternBulb);
+const lanternGlow = new THREE.PointLight(0xffcf86, 1.4, 9, 2);
+lanternGlow.position.set(0, 1.25, -2.05);
+skiffGroup.add(lanternBulb, lanternGlow);
 
 // Subtle V-wake ribbons trailing the hull
 const wakeMat = new THREE.MeshBasicMaterial({
   color: 0xdcebf0,
   transparent: true,
-  opacity: 0.28,
+  opacity: 0.24,
   side: THREE.DoubleSide,
   depthWrite: false,
 });
@@ -417,7 +446,6 @@ function getLandmarkCollisionRadius(lm: Landmark): number {
     const scale = lm.id === 'colossus-shoal' ? 1.25 : 1.0;
     return 3.8 * scale;
   }
-  // Ruin plinth is 7.2 x 7.2 -> corner radius ~5.09
   return 5.2;
 }
 
@@ -886,7 +914,7 @@ function animate(now: number): void {
     const a = mb.angle + elapsed * 0.008;
     mb.mesh.position.x = boatState.x + Math.cos(a) * mb.dist;
     mb.mesh.position.z = boatState.z + Math.sin(a) * mb.dist;
-    mb.mesh.rotation.y = -a + Math.PI / 2;
+    mb.mesh.lookAt(camera.position.x, mb.mesh.position.y, camera.position.z);
   }
 
   for (const g of gulls) {
@@ -936,8 +964,9 @@ function animate(now: number): void {
   boat.quaternion.copy(waveQuat).multiply(yawQuat);
 
   outboardGroup.position.y = Math.sin(elapsed * 55) * 0.012 * Math.min(1, Math.abs(boatState.speed) * 0.25);
+  lanternGlow.intensity = 1.25 + Math.sin(elapsed * 6.5) * 0.15;
   const wakeFactor = Math.min(1, Math.max(0, boatState.speed / 8));
-  wakeMat.opacity = 0.06 + wakeFactor * 0.28;
+  wakeMat.opacity = 0.06 + wakeFactor * 0.24;
 
   cartographerGroup.visible = !boatState.mapMode;
   mapSheet.visible = boatState.mapMode;
