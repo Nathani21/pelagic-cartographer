@@ -23,6 +23,10 @@ import {
   parseChartState,
   serializeChartState,
 } from './sim/chartStorage';
+import {
+  resolveCircleCollisions,
+  type CircleObstacle,
+} from './sim/collisionSim';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const hud = document.querySelector<HTMLDivElement>('#hud');
@@ -34,12 +38,12 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
-const horizonHex = 0xa8b7be;
+const horizonHex = 0x8ea3ad;
 scene.background = new THREE.Color(horizonHex);
-scene.fog = new THREE.FogExp2(horizonHex, 0.0068);
+scene.fog = new THREE.FogExp2(horizonHex, 0.0082);
 
 const camera = new THREE.PerspectiveCamera(
   60,
@@ -48,36 +52,42 @@ const camera = new THREE.PerspectiveCamera(
   520,
 );
 
-scene.add(new THREE.HemisphereLight(0xe4eff4, 0x223844, 1.18));
-const sun = new THREE.DirectionalLight(0xffe4be, 1.75);
-sun.position.set(140, 52, -160);
+scene.add(new THREE.HemisphereLight(0xd9e8ef, 0x1b303b, 1.15));
+const sun = new THREE.DirectionalLight(0xffdfb8, 1.7);
+sun.position.set(140, 48, -160);
 scene.add(sun);
 
-// Sky dome with atmospheric horizon band and soft cloud streaks (CSP-safe)
+// Sky dome with moody horizon band, sun glow, and layered cloud banks
 const skyCanvas = document.createElement('canvas');
-skyCanvas.width = 256;
+skyCanvas.width = 512;
 skyCanvas.height = 256;
 const skyCtx = skyCanvas.getContext('2d');
 if (skyCtx) {
   const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#27455a');
-  grad.addColorStop(0.36, '#5c7d90');
-  grad.addColorStop(0.54, '#9ab0ba');
-  grad.addColorStop(0.68, '#d8cfc0');
-  grad.addColorStop(0.82, '#a8b7be');
-  grad.addColorStop(1.0, '#5a727f');
+  grad.addColorStop(0.0, '#1e384a');
+  grad.addColorStop(0.35, '#48687a');
+  grad.addColorStop(0.56, '#849ca8');
+  grad.addColorStop(0.7, '#cfc5b4');
+  grad.addColorStop(0.84, '#8ea3ad');
+  grad.addColorStop(1.0, '#4c626e');
   skyCtx.fillStyle = grad;
-  skyCtx.fillRect(0, 0, 256, 256);
+  skyCtx.fillRect(0, 0, 512, 256);
 
-  for (let i = 0; i < 28; i += 1) {
-    const y = 78 + ((i * 29) % 92);
-    const x = (i * 53) % 256;
-    const w = 48 + (i % 5) * 26;
-    const h = 4 + (i % 3) * 3;
-    skyCtx.fillStyle = i % 2 === 0 ? 'rgba(244, 238, 226, 0.14)' : 'rgba(65, 92, 108, 0.12)';
+  const sunGlow = skyCtx.createRadialGradient(372, 138, 6, 372, 138, 95);
+  sunGlow.addColorStop(0, 'rgba(255, 235, 198, 0.45)');
+  sunGlow.addColorStop(1, 'rgba(255, 235, 198, 0)');
+  skyCtx.fillStyle = sunGlow;
+  skyCtx.fillRect(0, 0, 512, 256);
+
+  for (let i = 0; i < 48; i += 1) {
+    const y = 84 + ((i * 23) % 86);
+    const x = (i * 61) % 512;
+    const w = 54 + (i % 6) * 28;
+    const h = 5 + (i % 3) * 4;
+    skyCtx.fillStyle = i % 3 === 0 ? 'rgba(232, 226, 214, 0.16)' : 'rgba(52, 76, 90, 0.16)';
     skyCtx.fillRect(x, y, w, h);
-    if (x + w > 256) {
-      skyCtx.fillRect(x - 256, y, w, h);
+    if (x + w > 512) {
+      skyCtx.fillRect(x - 512, y, w, h);
     }
   }
 }
@@ -99,9 +109,9 @@ const waterGeo = new THREE.PlaneGeometry(560, 560, 104, 104);
 waterGeo.rotateX(-Math.PI / 2);
 
 const waterMat = new THREE.MeshStandardMaterial({
-  color: 0x1b4b5e,
-  roughness: 0.24,
-  metalness: 0.42,
+  color: 0x163f50,
+  roughness: 0.25,
+  metalness: 0.45,
 });
 
 const water = new THREE.Mesh(waterGeo, waterMat);
@@ -116,21 +126,55 @@ shimmerCanvas.width = 128;
 shimmerCanvas.height = 128;
 const sCtx = shimmerCanvas.getContext('2d');
 if (sCtx) {
-  sCtx.fillStyle = '#204f62';
+  sCtx.fillStyle = '#1b4557';
   sCtx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 280; i += 1) {
+  for (let i = 0; i < 320; i += 1) {
     const x = (i * 37) % 128;
     const y = (i * 73) % 128;
-    sCtx.fillStyle = i % 4 === 0 ? 'rgba(232, 245, 248, 0.2)' : 'rgba(11, 31, 41, 0.16)';
-    sCtx.fillRect(x, y, 16, 2);
+    sCtx.fillStyle = i % 4 === 0 ? 'rgba(218, 238, 244, 0.22)' : 'rgba(8, 25, 34, 0.2)';
+    sCtx.fillRect(x, y, 18, 2);
   }
 }
 const shimmerTex = new THREE.CanvasTexture(shimmerCanvas);
 shimmerTex.wrapS = THREE.RepeatWrapping;
 shimmerTex.wrapT = THREE.RepeatWrapping;
-shimmerTex.repeat.set(32, 32);
+shimmerTex.repeat.set(34, 34);
 waterMat.map = shimmerTex;
 waterMat.needsUpdate = true;
+
+// Low-poly drifting mist banks & distant seabirds to break up empty sea/sky
+const mistBankMat = new THREE.MeshBasicMaterial({
+  color: 0xb7c6cd,
+  transparent: true,
+  opacity: 0.14,
+  depthWrite: false,
+});
+const mistBanks = Array.from({ length: 14 }, (_, idx) => {
+  const angle = (idx / 14) * Math.PI * 2;
+  const dist = 78 + (idx % 3) * 34;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(36 + (idx % 4) * 14, 4.5, 8), mistBankMat);
+  mesh.position.set(Math.cos(angle) * dist, 2.2, Math.sin(angle) * dist);
+  mesh.rotation.y = -angle + Math.PI / 2;
+  scene.add(mesh);
+  return { mesh, angle, dist, phase: idx * 0.7 };
+});
+
+const gullMat = new THREE.MeshBasicMaterial({ color: 0xd9e1e4, side: THREE.DoubleSide });
+const gulls = Array.from({ length: 10 }, (_, idx) => {
+  const g = new THREE.Group();
+  const wingGeo = new THREE.BoxGeometry(1.3, 0.08, 0.28);
+  const left = new THREE.Mesh(wingGeo, gullMat);
+  left.position.set(-0.62, 0.08, 0);
+  left.rotation.z = 0.18;
+  const right = new THREE.Mesh(wingGeo, gullMat);
+  right.position.set(0.62, 0.08, 0);
+  right.rotation.z = -0.18;
+  g.add(left, right);
+  const radius = 55 + (idx % 4) * 28;
+  const height = 14 + (idx % 3) * 6;
+  scene.add(g);
+  return { group: g, left, right, radius, height, speed: 0.12 + (idx % 3) * 0.04, phase: idx * 1.1 };
+});
 
 const boat = new THREE.Group();
 
@@ -173,6 +217,21 @@ midBench.position.set(0, 0.56, -0.35);
 const aftBench = new THREE.Mesh(benchGeo, trimMat);
 aftBench.position.set(0, 0.56, 1.25);
 skiffGroup.add(midBench, aftBench);
+
+// Seated cartographer silhouette with oilskin coat & wide-brim hat
+const cartographerGroup = new THREE.Group();
+const coatMat = new THREE.MeshStandardMaterial({ color: 0x2f3e46, roughness: 0.85 });
+const hatMat = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.82 });
+const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.78, 8), coatMat);
+torso.position.set(0, 1.0, 0.35);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), coatMat);
+head.position.set(0, 1.54, 0.35);
+const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.05, 12), hatMat);
+brim.position.set(0, 1.65, 0.35);
+const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.16, 10), hatMat);
+crown.position.set(0, 1.74, 0.35);
+cartographerGroup.add(torso, head, brim, crown);
+skiffGroup.add(cartographerGroup);
 
 const outboardGroup = new THREE.Group();
 const outboardMount = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.45), darkMetalMat);
@@ -353,6 +412,15 @@ function redrawMap(state: BoatState, nowSec: number): void {
   mapTex.needsUpdate = true;
 }
 
+function getLandmarkCollisionRadius(lm: Landmark): number {
+  if (lm.kind === 'statue') {
+    const scale = lm.id === 'colossus-shoal' ? 1.25 : 1.0;
+    return 3.8 * scale;
+  }
+  // Ruin plinth is 7.2 x 7.2 -> corner radius ~5.09
+  return 5.2;
+}
+
 function buildStatueSilhouette(
   lm: Landmark,
   baseMat: THREE.MeshStandardMaterial,
@@ -483,7 +551,6 @@ const landmarkVisuals = landmarks.map((lm) => {
   ring.position.y = 0.25;
   silhouette.add(ring);
 
-  // Subtle beacon pillar for uncharted landmarks so horizon navigation reads clearly
   const beaconMat = new THREE.MeshBasicMaterial({
     color: 0xe6c88a,
     transparent: true,
@@ -520,12 +587,18 @@ const sirenVisuals = sirenZones.map((zone, idx) => {
 boat.add(mapSheet);
 scene.add(boat);
 
-// Stepped coastal headland clusters & sea stacks (replaces sharp isolated cones)
+// Stepped coastal headland clusters & sea stacks + collision obstacles
 const cliffs = new THREE.Group();
 const cliffMainMat = new THREE.MeshStandardMaterial({ color: 0x425660, roughness: 0.95 });
 const cliffShoulderMat = new THREE.MeshStandardMaterial({ color: 0x33454e, roughness: 0.96 });
 const cliffLedgeMat = new THREE.MeshStandardMaterial({ color: 0x566870, roughness: 0.92 });
 const cliffAngles = [0.4, 1.3, 2.2, 3.1, 4.0, 4.9, 5.7];
+const collisionObstacles: CircleObstacle[] = landmarks.map((lm) => ({
+  id: `lm-${lm.id}`,
+  x: lm.x,
+  z: lm.z,
+  radius: getLandmarkCollisionRadius(lm),
+}));
 
 cliffAngles.forEach((angle, idx) => {
   const cluster = new THREE.Group();
@@ -556,16 +629,39 @@ cliffAngles.forEach((angle, idx) => {
   westLedge.rotation.y = 0.32;
   cluster.add(westLedge);
 
+  const stackLocalX = width * 0.96;
+  const stackLocalZ = -width * 0.28;
   const seaStack = new THREE.Mesh(
     new THREE.CylinderGeometry(width * 0.14, width * 0.26, height * 0.48, 5),
     cliffShoulderMat,
   );
-  seaStack.position.set(width * 0.96, height * 0.14, -width * 0.28);
+  seaStack.position.set(stackLocalX, height * 0.14, stackLocalZ);
   cluster.add(seaStack);
 
-  cluster.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-  cluster.rotation.y = -angle + Math.PI / 2;
+  const cx = Math.cos(angle) * radius;
+  const cz = Math.sin(angle) * radius;
+  const rotY = -angle + Math.PI / 2;
+  cluster.position.set(cx, 0, cz);
+  cluster.rotation.y = rotY;
   cliffs.add(cluster);
+
+  collisionObstacles.push({
+    id: `cliff-${idx}`,
+    x: cx,
+    z: cz,
+    radius: width * 0.92,
+  });
+
+  const cosR = Math.cos(rotY);
+  const sinR = Math.sin(rotY);
+  const stackWorldX = cx + stackLocalX * cosR + stackLocalZ * sinR;
+  const stackWorldZ = cz - stackLocalX * sinR + stackLocalZ * cosR;
+  collisionObstacles.push({
+    id: `sea-stack-${idx}`,
+    x: stackWorldX,
+    z: stackWorldZ,
+    radius: width * 0.32,
+  });
 });
 scene.add(cliffs);
 
@@ -754,6 +850,18 @@ function animate(now: number): void {
   boatState.x += siren.pullX * dt;
   boatState.z += siren.pullZ * dt;
 
+  const resolvedPos = resolveCircleCollisions(
+    boatState.x,
+    boatState.z,
+    3.95,
+    collisionObstacles,
+  );
+  if (resolvedPos.collided) {
+    boatState.x = resolvedPos.x;
+    boatState.z = resolvedPos.z;
+    boatState.speed *= 0.35;
+  }
+
   for (const visual of landmarkVisuals) {
     const lm = landmarks.find((item) => item.id === visual.id);
     if (!lm) continue;
@@ -772,6 +880,26 @@ function animate(now: number): void {
     sv.mat.opacity = 0.14 + pulse * 0.16;
     const scale = 0.985 + pulse * 0.025;
     sv.mesh.scale.set(scale, 1, scale);
+  }
+
+  for (const mb of mistBanks) {
+    const a = mb.angle + elapsed * 0.008;
+    mb.mesh.position.x = boatState.x + Math.cos(a) * mb.dist;
+    mb.mesh.position.z = boatState.z + Math.sin(a) * mb.dist;
+    mb.mesh.rotation.y = -a + Math.PI / 2;
+  }
+
+  for (const g of gulls) {
+    const a = elapsed * g.speed + g.phase;
+    g.group.position.set(
+      boatState.x + Math.cos(a) * g.radius,
+      g.height + Math.sin(elapsed * 1.5 + g.phase) * 1.2,
+      boatState.z + Math.sin(a) * g.radius,
+    );
+    g.group.rotation.y = -a;
+    const flap = Math.sin(elapsed * 6.5 + g.phase) * 0.35;
+    g.left.rotation.z = flap;
+    g.right.rotation.z = -flap;
   }
 
   if (elapsed - lastTrailSample >= 0.5) {
@@ -811,6 +939,7 @@ function animate(now: number): void {
   const wakeFactor = Math.min(1, Math.max(0, boatState.speed / 8));
   wakeMat.opacity = 0.06 + wakeFactor * 0.28;
 
+  cartographerGroup.visible = !boatState.mapMode;
   mapSheet.visible = boatState.mapMode;
 
   if (engineOsc && engineGain && audioCtx) {
