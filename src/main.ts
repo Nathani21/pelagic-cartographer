@@ -148,18 +148,18 @@ shimmerTex.repeat.set(30, 30);
 waterMat.map = shimmerTex;
 waterMat.needsUpdate = true;
 
-// Soft radial-gradient mist puffs (replaces boxy mist geometry)
+// Soft radial-gradient mist puffs on a square canvas so edges fade cleanly to zero
 const mistCanvas = document.createElement('canvas');
 mistCanvas.width = 128;
-mistCanvas.height = 64;
+mistCanvas.height = 128;
 const mCtx = mistCanvas.getContext('2d');
 if (mCtx) {
-  const mg = mCtx.createRadialGradient(64, 32, 4, 64, 32, 58);
+  const mg = mCtx.createRadialGradient(64, 64, 4, 64, 64, 58);
   mg.addColorStop(0.0, 'rgba(206, 218, 224, 0.34)');
   mg.addColorStop(0.55, 'rgba(182, 198, 206, 0.16)');
   mg.addColorStop(1.0, 'rgba(182, 198, 206, 0)');
   mCtx.fillStyle = mg;
-  mCtx.fillRect(0, 0, 128, 64);
+  mCtx.fillRect(0, 0, 128, 128);
 }
 const mistTex = new THREE.CanvasTexture(mistCanvas);
 const mistBankMat = new THREE.MeshBasicMaterial({
@@ -173,7 +173,7 @@ const mistBanks = Array.from({ length: 16 }, (_, idx) => {
   const angle = (idx / 16) * Math.PI * 2;
   const dist = 68 + (idx % 3) * 34;
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(48 + (idx % 4) * 14, 14 + (idx % 2) * 5),
+    new THREE.PlaneGeometry(52 + (idx % 4) * 14, 24 + (idx % 2) * 6),
     mistBankMat,
   );
   mesh.position.set(Math.cos(angle) * dist, 5.2, Math.sin(angle) * dist);
