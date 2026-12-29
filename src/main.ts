@@ -412,6 +412,15 @@ function redrawMap(state: BoatState, nowSec: number): void {
   mapTex.needsUpdate = true;
 }
 
+function getLandmarkCollisionRadius(lm: Landmark): number {
+  if (lm.kind === 'statue') {
+    const scale = lm.id === 'colossus-shoal' ? 1.25 : 1.0;
+    return 3.8 * scale;
+  }
+  // Ruin plinth is 7.2 x 7.2 -> corner radius ~5.09
+  return 5.2;
+}
+
 function buildStatueSilhouette(
   lm: Landmark,
   baseMat: THREE.MeshStandardMaterial,
@@ -588,7 +597,7 @@ const collisionObstacles: CircleObstacle[] = landmarks.map((lm) => ({
   id: `lm-${lm.id}`,
   x: lm.x,
   z: lm.z,
-  radius: 4.5,
+  radius: getLandmarkCollisionRadius(lm),
 }));
 
 cliffAngles.forEach((angle, idx) => {
