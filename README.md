@@ -1,8 +1,8 @@
-# Pelagic Cartographer
+# Sirenwake
 
 A browser-based maritime cartography game built with Vite, TypeScript, Three.js, and Vitest. Stay aboard a small skiff, chart coastal statues and ruins, read the first-person parchment map, and resist siren call hazards.
 
-Live build: [pelagic-cartographer.vercel.app](https://pelagic-cartographer.vercel.app)
+Live build: [sirenwake.vercel.app](https://sirenwake.vercel.app)
 
 ## Controls
 
@@ -16,7 +16,7 @@ Live build: [pelagic-cartographer.vercel.app](https://pelagic-cartographer.verce
 - **Procedural skiff & horizon:** Tapered bow deck, gunwales, benches, outboard motor silhouette with motion vibration, bow lantern, gradient sky dome with fog isolation, and vertex-displaced wave surface.
 - **Layered coastal landmarks & cliffs:** Statues (*Moai Ridge*, *Colossus Shoal*), ruins (*Pharos Ruin*, *Sunken Agora*), and multi-peak cliff clusters with charting progress rings and completion glow.
 - **Diegetic navigation & hazards:** Pulsing siren rings, Web Audio engine and siren cues (unlocked on first gesture), and a framed parchment map complete with trail history and compass rose.
-- **Multi-tab persistence:** Charted progress persists to `localStorage` under `pelagic-cartographer.chart.v1` with safe parsing and cross-tab merge helpers.
+- **Multi-tab persistence:** Charted progress persists to `localStorage` under `sirenwake.chart.v1` with safe parsing and cross-tab merge helpers.
 
 ## Architecture
 

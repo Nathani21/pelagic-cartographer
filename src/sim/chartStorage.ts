@@ -1,7 +1,7 @@
 import type { Landmark } from './mapChart';
 
-export const CHART_STORAGE_KEY = 'pelagic-cartographer.chart.v1';
-export const LEGACY_CHART_STORAGE_KEY = 'pelagic-cartographer:charted:v1';
+export const CHART_STORAGE_KEY = 'sirenwake.chart.v1';
+export const LEGACY_CHART_STORAGE_KEY = 'pelagic-cartographer.chart.v1';
 
 export interface PersistedLandmarkEntry {
   id: string;

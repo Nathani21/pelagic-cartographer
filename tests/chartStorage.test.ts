@@ -32,7 +32,7 @@ describe('chartStorage', () => {
     const parsed = parseChartState(raw);
     const applied = applyPersistedChartState(createInitialLandmarks(), parsed);
 
-    expect(CHART_STORAGE_KEY).toBe('pelagic-cartographer.chart.v1');
+    expect(CHART_STORAGE_KEY).toBe('sirenwake.chart.v1');
     expect(applied[0].charted).toBe(true);
     expect(applied[0].progress).toBe(1);
     expect(applied[1].charted).toBe(false);
