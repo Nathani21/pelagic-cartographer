@@ -30,11 +30,20 @@ import {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const hud = document.querySelector<HTMLDivElement>('#hud');
-if (!canvas || !hud) {
-  throw new Error('Missing #scene canvas or #hud element');
+const notice = document.querySelector<HTMLDivElement>('#notice');
+if (!canvas || !hud || !notice) {
+  throw new Error('Missing #scene canvas, #hud or #notice element');
 }
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+let renderer: THREE.WebGLRenderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (error) {
+  // Without WebGL nothing below can run: explain it, then stop the script
+  hud.hidden = true;
+  notice.hidden = false;
+  throw error;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
