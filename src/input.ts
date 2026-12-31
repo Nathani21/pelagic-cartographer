@@ -19,6 +19,9 @@ export function createInput(onGesture: () => void): Input {
   window.addEventListener('pointerdown', onGesture);
   window.addEventListener('keydown', (event) => {
     onGesture();
+    if (event.target instanceof HTMLSelectElement) {
+      return; // the menu needs its own keys
+    }
     const code = event.code;
     if (code === 'Space') {
       event.preventDefault();

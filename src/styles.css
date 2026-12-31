@@ -10,6 +10,10 @@ body {
   font-family: system-ui, -apple-system, sans-serif;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 #scene {
   display: block;
   width: 100%;
@@ -28,6 +32,34 @@ body {
   pointer-events: none;
 }
 
+
+.settings {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgba(8, 16, 24, 0.72);
+  font-size: 13px;
+}
+
+.settings select {
+  padding: 4px 6px;
+  border: 1px solid #4a6470;
+  border-radius: 4px;
+  background: #13252f;
+  color: inherit;
+  font: inherit;
+}
+
+#fps {
+  min-width: 4.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 
 .notice {
   position: fixed;
