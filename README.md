@@ -30,3 +30,4 @@ Live build: [pelagic-cartographer.vercel.app](https://pelagic-cartographer.verce
 npm run typecheck
 npm test
 npm run build
+```

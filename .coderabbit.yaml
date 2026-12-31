@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: "Explain the why behind each suggestion. The author is learning, so keep it clear and concrete."
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/package-lock.json"
+    - "!**/*.png"
+    - "!**/*.svg"
+    - "!dist/**"
+  path_instructions:
+    - path: "src/sim/**"
+      instructions: >-
+        Pure game logic. Must not import three or touch the DOM, Web Audio or
+        localStorage directly. Time and randomness are passed in. Every new
+        rule needs a test in tests/.
+    - path: "src/main.ts"
+      instructions: >-
+        Rendering and wiring only. The target machine is a laptop with Intel
+        UHD graphics, so flag work or allocations repeated every frame that
+        could be done once or on the GPU.
+    - path: "vercel.json"
+      instructions: >-
+        The Content-Security-Policy must stay strict: no unsafe-inline,
+        no unsafe-eval and no third-party hosts.
+    - path: ".github/workflows/**"
+      instructions: >-
+        The job must stay named "test", because branch protection requires
+        that check.
+
+chat:
+  auto_reply: true
