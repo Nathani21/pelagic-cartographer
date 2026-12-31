@@ -20,7 +20,7 @@ reviews:
         Pure game logic. Must not import three or touch the DOM, Web Audio or
         localStorage directly. Time and randomness are passed in. Every new
         rule needs a test in tests/.
-    - path: "src/main.ts"
+    - path: "src/{main.ts,scene/**}"
       instructions: >-
         Rendering and wiring only. The target machine is a laptop with Intel
         UHD graphics, so flag work or allocations repeated every frame that
