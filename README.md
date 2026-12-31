@@ -2,7 +2,7 @@
 
 A browser-based maritime cartography game built with Vite, TypeScript, Three.js, and Vitest. Stay aboard a small skiff, chart coastal statues and ruins, read the first-person parchment map, and resist siren call hazards.
 
-Live build: [sirenwake.vercel.app](https://sirenwake.vercel.app)
+Live build: [sirenwake-nathani.vercel.app](https://sirenwake-nathani.vercel.app)
 
 ## Controls
 
@@ -20,9 +20,11 @@ Live build: [sirenwake.vercel.app](https://sirenwake.vercel.app)
 
 ## Architecture
 
-- `src/sim/`: Pure simulation, charting, siren, and storage logic (`boatSim.ts`, `mapChart.ts`, `sirenSim.ts`, `chartStorage.ts`) with no DOM or Three.js dependencies.
-- `src/main.ts`: Three.js rendering, input listeners, Web Audio cues, HUD updates, and `localStorage` I/O.
-- `tests/`: Vitest unit tests covering simulation steps, charting, siren resistance, and storage serialization/reset.
+- `src/sim/`: Pure simulation, charting, siren, and storage logic (`boatSim.ts`, `mapChart.ts`, `sirenSim.ts`, `collisionSim.ts`, `chartStorage.ts`, `hudText.ts`) with no DOM or Three.js dependencies.
+- `src/scene/`: Three.js visuals, one file each (sky, water, mist and gulls, boat, parchment map, landmarks, siren rings, coast, camera).
+- `src/input.ts` and `src/audio.ts`: keyboard state, and Web Audio engine and siren cues.
+- `src/main.ts`: starts the renderer, runs the game loop, and saves the chart to `localStorage`.
+- `tests/`: Vitest unit tests covering simulation steps, charting, siren resistance, collisions, HUD text, the page, and storage serialization/reset.
 
 ## Development
 
