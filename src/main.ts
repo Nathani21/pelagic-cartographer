@@ -92,6 +92,7 @@ if (skyCtx) {
   }
 }
 const skyTex = new THREE.CanvasTexture(skyCanvas);
+skyTex.colorSpace = THREE.SRGBColorSpace;
 skyTex.wrapS = THREE.RepeatWrapping;
 skyTex.wrapT = THREE.ClampToEdgeWrapping;
 const skyDome = new THREE.Mesh(
@@ -142,6 +143,7 @@ if (sCtx) {
   }
 }
 const shimmerTex = new THREE.CanvasTexture(shimmerCanvas);
+shimmerTex.colorSpace = THREE.SRGBColorSpace;
 shimmerTex.wrapS = THREE.RepeatWrapping;
 shimmerTex.wrapT = THREE.RepeatWrapping;
 shimmerTex.repeat.set(30, 30);
@@ -162,6 +164,7 @@ if (mCtx) {
   mCtx.fillRect(0, 0, 128, 128);
 }
 const mistTex = new THREE.CanvasTexture(mistCanvas);
+mistTex.colorSpace = THREE.SRGBColorSpace;
 const mistBankMat = new THREE.MeshBasicMaterial({
   map: mistTex,
   transparent: true,
@@ -310,7 +313,12 @@ mapCanvas.width = 512;
 mapCanvas.height = 384;
 const mapCtx = mapCanvas.getContext('2d');
 const mapTex = new THREE.CanvasTexture(mapCanvas);
-mapSheet.material = new THREE.MeshBasicMaterial({ map: mapTex, side: THREE.DoubleSide });
+mapTex.colorSpace = THREE.SRGBColorSpace;
+mapSheet.material = new THREE.MeshBasicMaterial({
+  map: mapTex,
+  side: THREE.DoubleSide,
+  toneMapped: false,
+});
 
 let landmarks: Landmark[] = createInitialLandmarks();
 try {
