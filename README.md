@@ -13,7 +13,8 @@ Live build: [sirenwake-nathani.vercel.app](https://sirenwake-nathani.vercel.app)
 
 ## Features
 
-- **Procedural skiff & horizon:** Tapered bow deck, gunwales, benches, outboard motor silhouette with motion vibration, bow lantern, gradient sky dome with fog isolation, and vertex-displaced wave surface.
+- **Procedural skiff & horizon:** Tapered bow deck, gunwales, benches, outboard motor silhouette with motion vibration, bow lantern.
+- **Water, sky and light:** Green water with sun glitter and waves moved on the GPU, reflecting a procedural sky with a low sun and soft clouds. The boat floats on the same waves the shader draws.
 - **Layered coastal landmarks & cliffs:** Statues (*Moai Ridge*, *Colossus Shoal*), ruins (*Pharos Ruin*, *Sunken Agora*), and multi-peak cliff clusters with charting progress rings and completion glow.
 - **Diegetic navigation & hazards:** Pulsing siren rings, Web Audio engine and siren cues (unlocked on first gesture), and a framed parchment map complete with trail history and compass rose.
 - **Multi-tab persistence:** Charted progress persists to `localStorage` under `sirenwake.chart.v1` with safe parsing and cross-tab merge helpers.
@@ -21,10 +22,10 @@ Live build: [sirenwake-nathani.vercel.app](https://sirenwake-nathani.vercel.app)
 ## Architecture
 
 - `src/sim/`: Pure simulation, charting, siren, and storage logic (`boatSim.ts`, `mapChart.ts`, `sirenSim.ts`, `collisionSim.ts`, `chartStorage.ts`, `hudText.ts`) with no DOM or Three.js dependencies.
-- `src/scene/`: Three.js visuals, one file each (sky, water, mist and gulls, boat, parchment map, landmarks, siren rings, coast, camera).
+- `src/scene/`: Three.js visuals, one file each (light, sky, water, noise texture, mist and gulls, boat, parchment map, landmarks, siren rings, coast, camera).
 - `src/input.ts` and `src/audio.ts`: keyboard state, and Web Audio engine and siren cues.
 - `src/main.ts`: starts the renderer, runs the game loop, and saves the chart to `localStorage`.
-- `tests/`: Vitest unit tests covering simulation steps, charting, siren resistance, collisions, HUD text, the page, and storage serialization/reset.
+- `tests/`: Vitest unit tests covering simulation steps, charting, siren resistance, collisions, HUD text, waves, the noise texture, the page, and storage serialization/reset.
 
 ## Development
 
