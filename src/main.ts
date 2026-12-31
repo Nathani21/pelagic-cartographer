@@ -7,6 +7,8 @@ import { createChartMap } from './scene/chartMap';
 import { createCoast } from './scene/coast';
 import { createFollowCamera } from './scene/followCamera';
 import { createLandmarkVisuals, landmarkObstacles } from './scene/landmarks';
+import { createLights, HAZE_COLOUR, HAZE_DENSITY } from './scene/light';
+import { createNoiseTexture } from './scene/noise';
 import { createSirenRings } from './scene/sirenRings';
 import { createSky } from './scene/sky';
 import { createWater } from './scene/water';
@@ -42,12 +44,10 @@ try {
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.02;
+renderer.toneMappingExposure = 1;
 
 const scene = new THREE.Scene();
-const horizonHex = 0x8ea3ad;
-scene.background = new THREE.Color(horizonHex);
-scene.fog = new THREE.FogExp2(horizonHex, 0.0082);
+scene.fog = new THREE.FogExp2(HAZE_COLOUR, HAZE_DENSITY);
 
 const camera = new THREE.PerspectiveCamera(
   60,
@@ -56,10 +56,7 @@ const camera = new THREE.PerspectiveCamera(
   520,
 );
 
-scene.add(new THREE.HemisphereLight(0xd9e8ef, 0x1b303b, 1.18));
-const sun = new THREE.DirectionalLight(0xffdfb8, 1.35);
-sun.position.set(140, 48, -160);
-scene.add(sun);
+scene.add(...createLights());
 
 let landmarks: Landmark[] = createInitialLandmarks();
 try {
@@ -70,8 +67,9 @@ try {
 }
 const sirenZones = createInitialSirenZones();
 
-const sky = createSky();
-const water = createWater();
+const noise = createNoiseTexture();
+const sky = createSky(noise);
+const water = createWater(noise);
 const mist = createMist();
 const gulls = createGulls();
 const landmarkVisuals = createLandmarkVisuals(landmarks);
@@ -81,7 +79,7 @@ const chartMap = createChartMap();
 boat.object.add(chartMap.object);
 const coast = createCoast();
 scene.add(
-  sky,
+  sky.object,
   water.object,
   mist.object,
   gulls.object,
@@ -160,7 +158,6 @@ function animate(now: number): void {
 
   // Picture and sound
   const sirenActive = siren.activeZoneId !== null;
-  sky.position.set(boatState.x, 0, boatState.z);
   water.update(boatState.x, boatState.z, elapsed);
   mist.update(boatState.x, boatState.z, camera.position, elapsed);
   gulls.update(boatState.x, boatState.z, elapsed);
@@ -175,6 +172,7 @@ function animate(now: number): void {
     resisting,
   });
   followBoat(boatState, boat.object.position, dt);
+  sky.update(camera.position, elapsed);
 
   hud!.textContent = buildHudText({
     boat: boatState,

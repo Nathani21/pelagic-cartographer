@@ -22,14 +22,31 @@ export interface WaveSample {
   roll: number; // radians
 }
 
+export interface Wave {
+  kx: number; // radians per world unit along x
+  kz: number; // radians per world unit along z
+  speed: number; // radians per second
+  offset: number; // radians
+  amplitude: number; // world units
+}
+
+/** The swell. The water shader is built from this same list, so the boat sits on what you see. */
+export const WAVES: readonly Wave[] = [
+  { kx: 0.14, kz: 0.09, speed: 1.35, offset: 0, amplitude: 0.18 },
+  { kx: -0.07, kz: 0.19, speed: 0.95, offset: Math.PI / 2, amplitude: 0.11 },
+];
+
 export function computeWaveSample(x: number, z: number, time: number): WaveSample {
   const t = Number.isFinite(time) ? time : 0;
-  const phaseA = x * 0.14 + z * 0.09 + t * 1.35;
-  const phaseB = x * -0.07 + z * 0.19 + t * 0.95;
-
-  const height = Math.sin(phaseA) * 0.18 + Math.cos(phaseB) * 0.11;
-  const dHeightDx = Math.cos(phaseA) * 0.14 * 0.18 - Math.sin(phaseB) * -0.07 * 0.11;
-  const dHeightDz = Math.cos(phaseA) * 0.09 * 0.18 - Math.sin(phaseB) * 0.19 * 0.11;
+  let height = 0;
+  let dHeightDx = 0;
+  let dHeightDz = 0;
+  for (const wave of WAVES) {
+    const phase = x * wave.kx + z * wave.kz + t * wave.speed + wave.offset;
+    height += Math.sin(phase) * wave.amplitude;
+    dHeightDx += Math.cos(phase) * wave.kx * wave.amplitude;
+    dHeightDz += Math.cos(phase) * wave.kz * wave.amplitude;
+  }
 
   return {
     height,

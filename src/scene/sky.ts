@@ -1,52 +1,86 @@
 import * as THREE from 'three';
+import { HAZE_COLOUR, SUN_DIRECTION } from './light';
 
-/** Sky dome with a moody horizon band, a soft sun glow and layered cloud banks. */
-export function createSky(): THREE.Mesh {
-  const skyCanvas = document.createElement('canvas');
-  skyCanvas.width = 512;
-  skyCanvas.height = 256;
-  const skyCtx = skyCanvas.getContext('2d');
-  if (skyCtx) {
-    const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.0, '#1e384a');
-    grad.addColorStop(0.35, '#48687a');
-    grad.addColorStop(0.56, '#849ca8');
-    grad.addColorStop(0.7, '#cfc5b4');
-    grad.addColorStop(0.84, '#8ea3ad');
-    grad.addColorStop(1.0, '#4c626e');
-    skyCtx.fillStyle = grad;
-    skyCtx.fillRect(0, 0, 512, 256);
+/**
+ * GLSL shared by the sky and the water, so reflections and the horizon always match.
+ * `skyBase` is the clear sky; `addClouds` lays soft clouds over it.
+ */
+export const SKY_GLSL = /* glsl */ `
+  uniform vec3 uSun;
+  uniform vec3 uHaze;
+  uniform sampler2D uNoise;
 
-    const sunGlow = skyCtx.createRadialGradient(372, 138, 6, 372, 138, 95);
-    sunGlow.addColorStop(0, 'rgba(255, 235, 198, 0.36)');
-    sunGlow.addColorStop(1, 'rgba(255, 235, 198, 0)');
-    skyCtx.fillStyle = sunGlow;
-    skyCtx.fillRect(0, 0, 512, 256);
+  vec3 skyBase(vec3 dir) {
+    float up = max(dir.y, 0.0);
+    vec3 zenith = vec3(0.075, 0.23, 0.46);
+    vec3 middle = vec3(0.24, 0.46, 0.66);
+    vec3 colour = mix(middle, zenith, smoothstep(0.12, 0.75, up));
+    colour = mix(uHaze, colour, smoothstep(0.0, 0.22, up));
 
-    for (let i = 0; i < 48; i += 1) {
-      const y = 84 + ((i * 23) % 86);
-      const x = (i * 61) % 512;
-      const w = 54 + (i % 6) * 28;
-      const h = 5 + (i % 3) * 4;
-      skyCtx.fillStyle = i % 3 === 0 ? 'rgba(232, 226, 214, 0.14)' : 'rgba(52, 76, 90, 0.16)';
-      skyCtx.fillRect(x, y, w, h);
-      if (x + w > 512) {
-        skyCtx.fillRect(x - 512, y, w, h);
-      }
-    }
+    float towardsSun = max(dot(dir, uSun), 0.0);
+    colour += vec3(1.0, 0.86, 0.66) * (0.3 * pow(towardsSun, 9.0) + 0.9 * pow(towardsSun, 80.0));
+    return colour;
   }
-  const skyTex = new THREE.CanvasTexture(skyCanvas);
-  skyTex.colorSpace = THREE.SRGBColorSpace;
-  skyTex.wrapS = THREE.RepeatWrapping;
-  skyTex.wrapT = THREE.ClampToEdgeWrapping;
-  const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(380, 28, 18),
-    new THREE.MeshBasicMaterial({
-      map: skyTex,
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-    }),
-  );
-  return skyDome;
+
+  vec3 addClouds(vec3 colour, vec3 dir, float time) {
+    vec2 uv = dir.xz / (max(dir.y, 0.0) + 0.22) * 0.13 + time * 0.0006;
+    float shape = texture2D(uNoise, uv).b * 0.65 + texture2D(uNoise, uv * 2.7 + 0.4).b * 0.35;
+    float cover = smoothstep(0.54, 0.74, shape) * smoothstep(0.03, 0.2, dir.y);
+    float towardsSun = max(dot(dir, uSun), 0.0);
+    vec3 cloud = vec3(0.78, 0.79, 0.82) + vec3(0.7, 0.55, 0.4) * pow(towardsSun, 5.0);
+    return mix(colour, cloud, cover * 0.75);
+  }
+`;
+
+export function skyUniforms(noise: THREE.Texture) {
+  return {
+    uSun: { value: SUN_DIRECTION },
+    uHaze: { value: HAZE_COLOUR },
+    uNoise: { value: noise },
+  };
+}
+
+export interface Sky {
+  object: THREE.Object3D;
+  update(cameraPosition: THREE.Vector3, elapsed: number): void;
+}
+
+/** A dome around the camera, always drawn behind everything else. */
+export function createSky(noise: THREE.Texture): Sky {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { ...skyUniforms(noise), uTime: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec3 vDirection;
+      void main() {
+        vDirection = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w; // as far away as possible
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      ${SKY_GLSL}
+      uniform float uTime;
+      varying vec3 vDirection;
+      void main() {
+        vec3 dir = normalize(vDirection);
+        vec3 colour = addClouds(skyBase(dir), dir, uTime);
+        colour += vec3(1.0, 0.93, 0.8) * 14.0 * smoothstep(0.9993, 0.9998, dot(dir, uSun));
+        gl_FragColor = vec4(colour, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+    side: THREE.BackSide,
+    depthWrite: false,
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), material);
+  dome.frustumCulled = false;
+
+  return {
+    object: dome,
+    update(cameraPosition, elapsed) {
+      dome.position.copy(cameraPosition);
+      material.uniforms.uTime.value = elapsed;
+    },
+  };
 }
