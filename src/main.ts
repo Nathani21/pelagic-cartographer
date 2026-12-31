@@ -23,13 +23,23 @@ import {
 import { resolveCircleCollisions } from './sim/collisionSim';
 import { buildHudText } from './sim/hudText';
 import { createInitialLandmarks, updateChartProgress, type Landmark } from './sim/mapChart';
+import {
+  createResolutionScaler,
+  parseQuality,
+  QUALITY_LEVELS,
+  QUALITY_STORAGE_KEY,
+  type QualityName,
+} from './sim/quality';
 import { createInitialSirenZones, stepSirenSim } from './sim/sirenSim';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const hud = document.querySelector<HTMLDivElement>('#hud');
 const notice = document.querySelector<HTMLDivElement>('#notice');
-if (!canvas || !hud || !notice) {
-  throw new Error('Missing #scene canvas, #hud or #notice element');
+const settings = document.querySelector<HTMLDivElement>('#settings');
+const qualityMenu = document.querySelector<HTMLSelectElement>('#quality');
+const fpsLabel = document.querySelector<HTMLSpanElement>('#fps');
+if (!canvas || !hud || !notice || !settings || !qualityMenu || !fpsLabel) {
+  throw new Error('index.html is missing an element that main.ts needs');
 }
 
 let renderer: THREE.WebGLRenderer;
@@ -41,8 +51,6 @@ try {
   notice.hidden = false;
   throw error;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 
@@ -97,7 +105,42 @@ const input = createInput(audio.unlock);
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  applyResolution();
+});
+
+let quality: QualityName = parseQuality(null);
+let scaler = createResolutionScaler();
+
+function applyResolution(): void {
+  const full = Math.min(window.devicePixelRatio || 1, QUALITY_LEVELS[quality].maxPixelRatio);
+  renderer.setPixelRatio(full * scaler.scale);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+}
+
+function applyQuality(name: QualityName): void {
+  quality = name;
+  scaler = createResolutionScaler();
+  mist.object.visible = QUALITY_LEVELS[name].mist;
+  applyResolution();
+}
+
+try {
+  quality = parseQuality(window.localStorage.getItem(QUALITY_STORAGE_KEY));
+} catch {
+  // Ignore storage access errors in restricted contexts
+}
+qualityMenu.value = quality;
+settings.hidden = false;
+applyQuality(quality);
+
+qualityMenu.addEventListener('change', () => {
+  applyQuality(parseQuality(qualityMenu.value));
+  qualityMenu.blur(); // so the next key steers the boat again
+  try {
+    window.localStorage.setItem(QUALITY_STORAGE_KEY, quality);
+  } catch {
+    // Ignore storage quota/private-mode errors
+  }
 });
 
 let boatState: BoatState = createInitialBoatState();
@@ -118,8 +161,17 @@ function saveChart(): void {
 }
 
 function animate(now: number): void {
-  const dt = clampDt((now - lastTime) / 1000);
+  const frameSeconds = (now - lastTime) / 1000;
+  const dt = clampDt(frameSeconds);
   lastTime = now;
+
+  const scaleBefore = scaler.scale;
+  if (scaler.addFrame(frameSeconds)) {
+    fpsLabel!.textContent = `${Math.round(scaler.fps ?? 0)} fps`;
+    if (scaler.scale !== scaleBefore) {
+      applyResolution();
+    }
+  }
   const elapsed = now * 0.001;
   const { boat: boatInput, resisting } = input.read();
 
